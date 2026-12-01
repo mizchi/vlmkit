@@ -7,7 +7,7 @@ const runDir = resolve(here, "..");
 const repoRoot = resolve(runDir, "../..");
 const cliPath = join(
   runDir,
-  "_build/js/debug/build/motion-core-cli/motion-core-cli.js",
+  "_build/js/debug/build/mizchi/vlmkit-game-assets/motion-core-cli/motion-core-cli.js",
 );
 
 let built = false;

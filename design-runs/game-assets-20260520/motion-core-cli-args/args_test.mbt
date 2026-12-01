@@ -9,7 +9,7 @@ test "command args normalize moon run argv" {
 ///|
 test "command args normalize direct node argv" {
   let args = command_args([
-    "/opt/homebrew/bin/node", "_build/js/debug/build/motion-core-cli/motion-core-cli.js",
+    "/opt/homebrew/bin/node", "_build/js/debug/build/mizchi/vlmkit-game-assets/motion-core-cli/motion-core-cli.js",
     "select-candidate-group", "false", "1", "0", "0", "0", "0", "0",
   ])
   inspect(args.length(), content="8")
