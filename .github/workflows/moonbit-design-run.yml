@@ -1,0 +1,40 @@
+name: MoonBit design run
+
+on:
+  pull_request:
+    paths:
+      - 'design-runs/game-assets-20260520/**'
+      - '.github/workflows/moonbit-design-run.yml'
+      - '.gitmodules'
+  push:
+    branches: [main]
+    paths:
+      - 'design-runs/game-assets-20260520/**'
+      - '.github/workflows/moonbit-design-run.yml'
+      - '.gitmodules'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: design-runs/game-assets-20260520
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - run: moon update
+      - run: moon check --target js
+      - run: moon test --target js motion-core motion-core-cli-args motion-kagura-bridge motion-core-cli
+      - run: moon build --target js motion-core-cli
+      - run: test "$(node _build/js/debug/build/mizchi/vlmkit-game-assets/motion-core-cli/motion-core-cli.js arm-rest-gate 14.48395)" = blocked

@@ -1,0 +1,3 @@
+[submodule "design-runs/game-assets-20260520/vendor/terrain"]
+	path = design-runs/game-assets-20260520/vendor/terrain
+	url = https://github.com/mizchi/terrain.git

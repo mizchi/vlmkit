@@ -23,10 +23,10 @@ const SHOULDER_SCALE_MISMATCH_WARN_DELTA : Double = 0.4
 const ARM_REST_ANGLE_WARN_DEG : Double = 45.0
 
 ///|
-const PROMOTION_MIN_COMPARED_SAMPLES : Int = 3
+const PROMOTION_MIN_COMPARED_SAMPLES : Int32 = 3
 
 ///|
-const PROMOTION_MIN_IMPROVED_SAMPLES : Int = 2
+const PROMOTION_MIN_IMPROVED_SAMPLES : Int32 = 2
 
 ///|
 const ROBOT_VOXEL_WARN_SCORE : Double = 0.95
@@ -70,12 +70,12 @@ pub fn arm_rest_candidate_status(
 /// recommendation for a normalization candidate.
 pub fn select_candidate_group(
   automatic : Bool,
-  candidate_improved : Int,
-  candidate_regressed : Int,
-  candidate_tradeoff : Int,
-  stable : Int,
-  missing_comparison : Int,
-  missing_sample_comparison : Int,
+  candidate_improved : Int32,
+  candidate_regressed : Int32,
+  candidate_tradeoff : Int32,
+  stable : Int32,
+  missing_comparison : Int32,
+  missing_sample_comparison : Int32,
 ) -> String {
   let compared = candidate_improved + stable
   if missing_comparison > 0 || missing_sample_comparison > 0 {
@@ -228,8 +228,8 @@ pub fn pose_normalization_candidate_specs(
 ///|
 /// Return the strict retarget retained-ratio verdict.
 pub fn retarget_strict_verdict(
-  track_count : Int,
-  skipped : Int,
+  track_count : Int32,
+  skipped : Int32,
   min_retained_ratio_warn : Double,
 ) -> String {
   let total = track_count + skipped
@@ -312,7 +312,7 @@ pub fn robot_voxel_retarget_score(weighted_penalty : Double) -> Double {
 /// Return the `robot-voxel` verdict for aggregate retarget penalties.
 pub fn robot_voxel_retarget_verdict(
   weighted_penalty : Double,
-  hard_failure_count : Int,
+  hard_failure_count : Int32,
 ) -> String {
   let score = robot_voxel_retarget_score(weighted_penalty)
   if hard_failure_count > 0 || score < ROBOT_VOXEL_FAIL_SCORE {
@@ -326,7 +326,7 @@ pub fn robot_voxel_retarget_verdict(
 
 ///|
 /// Return an ordinal score for quality verdict comparison.
-pub fn quality_verdict_score(verdict : String) -> Int {
+pub fn quality_verdict_score(verdict : String) -> Int32 {
   if verdict == "pass" {
     3
   } else if verdict == "warn" {
@@ -373,7 +373,10 @@ pub fn quality_compare_metric_status(
 
 ///|
 /// Collapse per-metric comparison statuses into a sample-level decision.
-pub fn quality_comparison_decision(improved : Int, regressed : Int) -> String {
+pub fn quality_comparison_decision(
+  improved : Int32,
+  regressed : Int32,
+) -> String {
   if improved > 0 && regressed > 0 {
     "candidate-tradeoff"
   } else if regressed > 0 {
@@ -387,7 +390,10 @@ pub fn quality_comparison_decision(improved : Int, regressed : Int) -> String {
 
 ///|
 /// Collapse quality check counts into a report verdict.
-pub fn quality_summary_verdict(fail_count : Int, warn_count : Int) -> String {
+pub fn quality_summary_verdict(
+  fail_count : Int32,
+  warn_count : Int32,
+) -> String {
   if fail_count > 0 {
     "fail"
   } else if warn_count > 0 {
@@ -475,7 +481,7 @@ pub fn quality_ground_verdict(
 
 ///|
 pub fn quality_foot_contact_verdict(
-  contact_count : Int,
+  contact_count : Int32,
   min_foot_delta_y : Double,
   sink_warn_threshold : Double,
   always_floating_warn_threshold : Double,
@@ -493,7 +499,7 @@ pub fn quality_foot_contact_verdict(
 
 ///|
 pub fn quality_limb_extent_verdict(
-  displacement_count : Int,
+  displacement_count : Int32,
   pelvis : Double,
   max_tracked_node : Double,
   max_pelvis_warn : Double,
@@ -511,7 +517,7 @@ pub fn quality_limb_extent_verdict(
 }
 
 ///|
-pub fn quality_loop_metadata_verdict(missing_count : Int) -> String {
+pub fn quality_loop_metadata_verdict(missing_count : Int32) -> String {
   if missing_count > 0 {
     "warn"
   } else {

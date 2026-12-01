@@ -323,7 +323,7 @@ shared tools now live in `tools/`:
   `run-kagura-runtime-smoke.mjs` checkout-based browser probe.
 - `motion-core-cli/`: thin MoonBit entrypoint over `motion-core`. Build it with
   `pnpm run moon:build:game-assets`, then run the generated JS command, for
-  example `node design-runs/game-assets-20260520/_build/js/debug/build/motion-core-cli/motion-core-cli.js arm-rest-gate 14.48395`
+  example `node design-runs/game-assets-20260520/_build/js/debug/build/mizchi/vlmkit-game-assets/motion-core-cli/motion-core-cli.js arm-rest-gate 14.48395`
 - `tools/motion-core-runtime.mjs`: synchronous JS adapter that builds the
   MoonBit JS target on demand and exposes the policy decisions to the existing
   orchestration scripts, including `apply-motion-ir` root/pose recommendations,
