@@ -4,6 +4,7 @@ version = "0.1.0"
 
 import {
   "mizchi/kagura_core@0.7.1",
+  "mizchi/terrain@0.1.2",
 }
 
 readme = "README.md"
