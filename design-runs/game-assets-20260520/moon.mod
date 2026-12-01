@@ -1,6 +1,6 @@
 name = "mizchi/vlmkit-game-assets"
 
-version = "0.1.0"
+version = "0.1.1"
 
 import {
   "mizchi/kagura_core@0.7.1",
