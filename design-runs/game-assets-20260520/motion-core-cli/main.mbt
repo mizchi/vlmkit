@@ -232,8 +232,8 @@ fn parse_double(value : String) -> Double raise {
 }
 
 ///|
-fn parse_int(value : String) -> Int raise {
-  let parsed : Int = @string.from_str(value)
+fn parse_int(value : String) -> Int32 raise {
+  let parsed : Int32 = @string.from_str(value)
   parsed
 }
 
