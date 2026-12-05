@@ -1,0 +1,4 @@
+/.cloudflare/
+/.dev.vars
+/.dev.vars.*
+/.env.worker

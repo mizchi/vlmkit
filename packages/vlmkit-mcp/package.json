@@ -8,12 +8,23 @@
     "./*.ts": "./src/*.ts"
   },
   "scripts": {
+    "build:worker": "pnpm --dir ../.. build:packages && cf build",
+    "deploy:worker": "node scripts/check-deploy-config.mjs && pnpm run build:worker && cf deploy --prebuilt --secrets-file .env.worker",
+    "check:remote": "node scripts/check-remote.mjs",
     "test": "pnpm --dir ../.. exec vp test run packages/vlmkit-mcp/src"
   },
   "dependencies": {
     "@mizchi/vlmkit-core": "workspace:*",
+    "@mizchi/vlmkit-judge": "workspace:*",
     "@mizchi/vlmkit-markup": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "pngjs": "^7.0.0",
+    "veriss": "^0.1.2",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0-rc.9",
+    "cf": "1.0.0-rc.7",
+    "vite": "^8.4.1"
   }
 }

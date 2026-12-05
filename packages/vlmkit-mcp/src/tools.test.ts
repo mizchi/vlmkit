@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { test } from "vite-plus/test";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { TOOLS } from "./tools.ts";
+import { TOOLS, type McpToolResult } from "./tools.ts";
 import { createVlmkitMcpServer } from "./server.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -218,17 +218,20 @@ test("verify_flow MCP tool runs a scripted flow and reports done/failed", { time
   const source = join(REPO_ROOT, "fixtures/auto-markup-proof/interactive/reference.html");
   const ok = await tool("verify_flow").run({
     source,
+    viewport: { width: 375, height: 700 },
     flow: {
       steps: [
         {
           do: { action: "click", selector: "#shipping-toggle" },
           expect: [{ assert: "attr", selector: "#shipping-toggle", name: "aria-expanded", equals: "true" }],
+          observe: { screenshot: true },
         },
       ],
     },
   });
   assert.equal((ok.structured as { done: boolean }).done, true);
   assert.equal(ok.failed, false);
+  assert.equal(ok.content[1]?.type, "image");
   const bad = await tool("verify_flow").run({
     source,
     flow: {
@@ -244,7 +247,7 @@ test("verify_flow MCP tool runs a scripted flow and reports done/failed", { time
 });
 
 /** The one-liner an MCP client reads. It is the head of `content[0].text`. */
-function summaryOf(res: { content: Array<{ text: string }> }): string {
+function summaryOf(res: Pick<McpToolResult, "content">): string {
   return res.content[0]!.text.split("\n")[0]!;
 }
 

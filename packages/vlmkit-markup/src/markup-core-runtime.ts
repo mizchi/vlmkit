@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { describeMoonBitError } from "./markup-core-error.ts";
+import { unwrapMoonBitResult } from "./markup-core-error.ts";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -380,23 +380,6 @@ function loadMarkupCoreApi(): DirectMarkupCoreModule | undefined {
   }
   directModuleUnavailable = true;
   return undefined;
-}
-
-function unwrapMoonBitResult(value: unknown): string {
-  if (isMoonBitResult(value)) {
-    if (value.$tag === 1) {
-      return String(value._0);
-    }
-    // `String(value._0)` was `[object Object]` for every error MoonBit's stdlib
-    // raises, which meant the JSON boundary's whole selling point — a decode error
-    // that names the field — was invisible on the default backend.
-    throw new Error(`markup-core direct call failed: ${describeMoonBitError(value._0) ?? String(value._0)}`);
-  }
-  return String(value);
-}
-
-function isMoonBitResult(value: unknown): value is { $tag: 0 | 1; _0: unknown } {
-  return typeof value === "object" && value !== null && "$tag" in value && "_0" in value;
 }
 
 export function isMarkupCoreComponentProbeState(value: string): boolean {

@@ -106,3 +106,20 @@ export function describeMoonBitError(value: unknown): string | undefined {
   const body = rest.join(": ") || kind || "unknown error";
   return positions.length > 0 ? `${body} (${positions.join(", ")})` : body;
 }
+
+export function unwrapMoonBitResult(value: unknown): string {
+  if (isMoonBitResult(value)) {
+    if (value.$tag === 1) {
+      return String(value._0);
+    }
+    // `String(value._0)` was `[object Object]` for every error MoonBit's stdlib
+    // raises, which meant the JSON boundary's whole selling point — a decode error
+    // that names the field — was invisible on the default backend.
+    throw new Error(`markup-core direct call failed: ${describeMoonBitError(value._0) ?? String(value._0)}`);
+  }
+  return String(value);
+}
+
+function isMoonBitResult(value: unknown): value is { $tag: 0 | 1; _0: unknown } {
+  return typeof value === "object" && value !== null && "$tag" in value && "_0" in value;
+}

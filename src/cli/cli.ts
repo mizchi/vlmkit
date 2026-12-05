@@ -677,17 +677,18 @@ Options:
     .allowUnknownOptions()
     .action(async () => {
       const rest = passThrough(argv, ["mcp"]);
-      if (rest.length === 1 && rest[0] === HELP_SENTINEL) {
-        console.log(`vlmkit mcp
+      if (rest.includes(HELP_SENTINEL)) {
+        console.log(`vlmkit mcp [--kitesurf]
 
 Start the Model Context Protocol server over stdio.
 
 Options:
+  --kitesurf  Expose static checks through VLMKIT_KITESURF_MCP_URL (VLMKIT_MCP_TOKEN)
   -h, --help  Show this help`);
         return;
       }
       const { runStdioServer } = await import("@mizchi/vlmkit-mcp/stdio.ts");
-      await runStdioServer();
+      await runStdioServer({ kitesurf: rest.includes("--kitesurf") });
     });
 
   cli

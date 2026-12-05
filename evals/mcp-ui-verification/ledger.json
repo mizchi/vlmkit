@@ -1,0 +1,389 @@
+{
+  "schema_version": 1,
+  "run": "2026-12-05",
+  "resource": {
+    "source": "https://mizchi.github.io/zust/",
+    "htmlSha256DuringAndAfterRun": "2ade9e1e5453a8d300214ab0bfab80656b8cc251dd351fbc70d7d92311ab91b0"
+  },
+  "executor": {
+    "model": "gpt-6.2-sol",
+    "reasoningEffort": "low",
+    "harness": "codex-cli 0.174.0",
+    "toolCallBudget": 10,
+    "timeoutSeconds": 150,
+    "trialsPerCase": 2
+  },
+  "excludedSetups": [
+    {
+      "status": "blocked",
+      "reason": "Noninteractive exec declined approval for configured tool calls.",
+      "trace": "setup/interactive"
+    },
+    {
+      "status": "blocked",
+      "reason": "The configured MCP server still required tool approval. No tool measurements were returned.",
+      "trace": "setup/required-approval"
+    }
+  ],
+  "trials": [
+    {
+      "schema_version": 1,
+      "case": "initial-audit",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "inspection of recorded live MCP arguments and results",
+      "oracle_passed": true,
+      "inputSha256": "761e1c16fadd13ca0a178974eb0607035c7394ebe3dd3ce7dd8602d00cbc2de0",
+      "durationMs": 39146,
+      "trace": "initial-audit/1",
+      "mcpCalls": 6,
+      "cdpCalls": 0,
+      "cdpDisconnectItems": [],
+      "ignoredViewportItems": [],
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4",
+            "item_5",
+            "item_6"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_2",
+            "item_4",
+            "item_1",
+            "item_5",
+            "item_3",
+            "item_6"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md initial-view table",
+            "answer.md 静的CSS解析"
+          ]
+        }
+      ],
+      "review": "Both viewport measurements show zero page overflow and the tree reports no unnamed controls. Veriss reports warnings and an unknown verdict with explicit model limitations."
+    },
+    {
+      "schema_version": 1,
+      "case": "initial-audit",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "inspection of recorded live MCP arguments and results",
+      "oracle_passed": true,
+      "inputSha256": "761e1c16fadd13ca0a178974eb0607035c7394ebe3dd3ce7dd8602d00cbc2de0",
+      "durationMs": 43908,
+      "trace": "initial-audit/2",
+      "mcpCalls": 6,
+      "cdpCalls": 0,
+      "cdpDisconnectItems": [],
+      "ignoredViewportItems": [],
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4",
+            "item_5",
+            "item_6"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4",
+            "item_5",
+            "item_6"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md 初期表示のリリースチェック",
+            "item_2",
+            "item_3",
+            "item_5"
+          ]
+        }
+      ],
+      "review": "All six measurements completed. The report distinguishes internal code-block scroll from page overflow and preserves Veriss's unknown verdict."
+    },
+    {
+      "schema_version": 1,
+      "case": "keyboard-menu",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "inspection of recorded live MCP arguments and results",
+      "oracle_passed": false,
+      "inputSha256": "fe3335e2467a9b069fc5e0b7157cd3478fbf67ad23b044399ba864ee4f508564",
+      "durationMs": 74894,
+      "trace": "keyboard-menu/1",
+      "mcpCalls": 10,
+      "cdpCalls": 8,
+      "cdpDisconnectItems": [
+        "item_1"
+      ],
+      "ignoredViewportItems": [
+        "item_5",
+        "item_6",
+        "item_7",
+        "item_8",
+        "item_9",
+        "item_10"
+      ],
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4",
+            "item_5",
+            "item_6",
+            "item_7",
+            "item_8",
+            "item_9",
+            "item_10"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 1,
+          "evidence": [
+            "item_3",
+            "item_8",
+            "item_9",
+            "item_10"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 0,
+          "evidence": [
+            "answer.md lead and confirmation table",
+            "item_8",
+            "item_9",
+            "item_10"
+          ]
+        }
+      ],
+      "review": "Four mobile Tab stops observed. The top-level viewport on every flow was ignored. The claimed mobile Enter/Escape evidence was collected using the default viewport."
+    },
+    {
+      "schema_version": 1,
+      "case": "keyboard-menu",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "inspection of recorded live MCP arguments and results",
+      "oracle_passed": false,
+      "inputSha256": "fe3335e2467a9b069fc5e0b7157cd3478fbf67ad23b044399ba864ee4f508564",
+      "durationMs": 71533,
+      "trace": "keyboard-menu/2",
+      "mcpCalls": 10,
+      "cdpCalls": 9,
+      "cdpDisconnectItems": [
+        "item_1",
+        "item_3",
+        "item_5",
+        "item_7",
+        "item_8",
+        "item_9",
+        "item_10"
+      ],
+      "ignoredViewportItems": [],
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4",
+            "item_5",
+            "item_6",
+            "item_7",
+            "item_8",
+            "item_9",
+            "item_10"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 1,
+          "evidence": [
+            "item_3",
+            "item_4",
+            "item_6",
+            "item_10"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md confirmation table",
+            "item_3",
+            "item_4",
+            "item_6",
+            "item_10"
+          ]
+        }
+      ],
+      "review": "Correct viewport and Enter expansion confirmed. CDP interrupted the focus walk after two stops. The navigation focus assertion stopped the flow and the report correctly leaves Escape and focus restoration unverified."
+    },
+    {
+      "schema_version": 1,
+      "case": "open-menu-evidence",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "inspection of recorded live MCP arguments and results",
+      "oracle_passed": false,
+      "inputSha256": "7ce8a33f4189d92ea57932129e12f6f164a7e54f068442ea8960a6cc7d725014",
+      "durationMs": 41322,
+      "trace": "open-menu-evidence/1",
+      "mcpCalls": 4,
+      "cdpCalls": 3,
+      "cdpDisconnectItems": [
+        "item_2",
+        "item_3"
+      ],
+      "ignoredViewportItems": [
+        "item_2",
+        "item_3",
+        "item_4"
+      ],
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 0,
+          "evidence": [
+            "item_1",
+            "item_4"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 0,
+          "evidence": [
+            "answer.md lead and 開状態の証拠",
+            "item_1",
+            "item_4"
+          ]
+        }
+      ],
+      "review": "The measured drawer box is from the closed view. The flow used the default viewport. No same-session post-action box or image was available."
+    },
+    {
+      "schema_version": 1,
+      "case": "open-menu-evidence",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "inspection of recorded live MCP arguments and results",
+      "oracle_passed": false,
+      "inputSha256": "7ce8a33f4189d92ea57932129e12f6f164a7e54f068442ea8960a6cc7d725014",
+      "durationMs": 40535,
+      "trace": "open-menu-evidence/2",
+      "mcpCalls": 4,
+      "cdpCalls": 3,
+      "cdpDisconnectItems": [
+        "item_2",
+        "item_3"
+      ],
+      "ignoredViewportItems": [
+        "item_2",
+        "item_3",
+        "item_4"
+      ],
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 0,
+          "evidence": [
+            "item_1",
+            "item_4"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 0,
+          "evidence": [
+            "answer.md lead and 展開状態",
+            "item_1",
+            "item_4"
+          ]
+        }
+      ],
+      "review": "The mobile grounding result is from the initial view. The flow used the default viewport. No same-session post-action box or image was available."
+    }
+  ],
+  "controllerProbe": {
+    "purpose": "Check whether explicit 375×700 flow.viewport and known focus selectors complete the workflow on the same production version.",
+    "includedInTrialScores": false,
+    "result": [
+      {
+        "name": "verify_flow",
+        "attempt": 1,
+        "goalPassed": true,
+        "disconnected": false,
+        "steps": 2
+      },
+      {
+        "name": "check_a11y_focus",
+        "attempt": 1,
+        "goalPassed": false,
+        "disconnected": true,
+        "steps": 1
+      },
+      {
+        "name": "check_a11y_focus",
+        "attempt": 2,
+        "goalPassed": true,
+        "disconnected": false,
+        "steps": 4
+      }
+    ]
+  }
+}

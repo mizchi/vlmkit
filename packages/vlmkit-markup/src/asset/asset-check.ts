@@ -101,7 +101,10 @@ export interface AnalyzeAssetOptions {
   pagePalette?: PaletteColor[];
 }
 
-export function analyzeAssetPng(png: PNG, options: AnalyzeAssetOptions): AssetCheckReport {
+export function analyzeAssetPng(
+  png: { width: number; height: number; data: Uint8Array },
+  options: AnalyzeAssetOptions,
+): AssetCheckReport {
   const { width, height, data } = png;
   const issues: AssetIssue[] = [];
   const at = (x: number, y: number) => (y * width + x) * 4;

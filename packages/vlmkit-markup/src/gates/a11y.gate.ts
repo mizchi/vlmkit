@@ -48,6 +48,7 @@ import {
   formatFocusOrderReport,
   runFocusOrder,
 } from "../a11y-focus-order.ts";
+import { focusFindingSeverity } from "../a11y-focus-order-measurement.ts";
 import { firstPositional, optionalInt, runOutputDir, viewportFlag } from "@mizchi/vlmkit-core/plugin/args.ts";
 
 const A11Y_VALUE_FLAGS = ["--output-dir", "--report", "--level", "--max-steps", "--viewport", "--allow"];
@@ -335,7 +336,7 @@ moves backward, or jumps several visual rows at a time is reported.`,
       rule: f.kind,
       // A skipped row is a layout smell rather than a blocked keyboard path,
       // so it stays a warn while trap and reverse fail the command.
-      severity: f.kind === "skip-row" ? "warn" : "suspect",
+      severity: focusFindingSeverity(f),
       message: f.message,
       evidence: { fromIndex: f.fromIndex, toIndex: f.toIndex },
     })),

@@ -32,8 +32,10 @@
  */
 import { z } from "zod";
 import type { McpTool, McpToolResult } from "./tool-result.ts";
-import { toolResult as result } from "./tool-result.ts";
+import { flowToolResult, toolResult as result } from "./tool-result.ts";
 import { gateTool } from "./gate-tool.ts";
+import { flowSchema, flowViewportSchema, withFlowViewport } from "./flow-input.ts";
+import { layoutRuleFields } from "./kitesurf-compat.ts";
 import {
   copyGate,
   equivalenceGate,
@@ -79,23 +81,7 @@ const checkLayoutTool: McpTool = {
     source: z.string().describe("Path or URL of the page."),
     contract: z
       .object({
-        rules: z
-          .array(
-            z.object({
-              selector: z.string(),
-              at: z.number().describe("Viewport width this rule is checked at."),
-              width: z.number().optional(),
-              tolerance: z.number().optional(),
-              minWidth: z.number().optional(),
-              maxWidth: z.number().optional(),
-              perRow: z.number().optional().describe("Modal number of matches per visual row."),
-              fullWidth: z.boolean().optional(),
-              above: z.string().optional().describe("Selector whose matches must all start below this rule's matches."),
-              count: z.number().optional(),
-              visible: z.boolean().optional(),
-            }),
-          )
-          .min(1),
+        rules: z.array(z.object(layoutRuleFields)).min(1),
       })
       .describe("The layout contract."),
   },
@@ -247,38 +233,20 @@ const buildGalleryTool: McpTool = {
 const verifyFlowTool: McpTool = {
   name: "verify_flow",
   description:
-    "Verified scripted browser flow: runs a given list of steps (each an action + deterministic post-condition assertions on the live DOM) and FAILS at the first unmet post-condition. Unlike LLM-per-step browser agents, 'it did something' is not success — 'the asserted state actually holds' is. No LLM (the flow is provided; a planner may emit it later, the verification is deterministic). Assertions: attr / visible / hidden / focused / text / count.",
+    "Run scripted browser actions, including fill, type and scroll, with deterministic post-conditions on the live DOM. Stop at the first unmet condition. Assertions: attr / visible / hidden / focused / text / value / scroll / count.",
   inputSchema: {
     source: z.string().describe("Page HTML path or URL."),
-    flow: z
-      .object({
-        viewport: z.object({ width: z.number(), height: z.number() }).optional(),
-        steps: z.array(
-          z.object({
-            label: z.string().optional(),
-            do: z
-              .record(z.string(), z.unknown())
-              .describe(
-                "Action: {action:'click'|'focus'|'hover', selector} | {action:'press', key, selector?} | {action:'fill'|'type', selector, value|text} | {action:'wait', ms}",
-              ),
-            expect: z
-              .array(z.record(z.string(), z.unknown()))
-              .optional()
-              .describe(
-                "Post-conditions: {assert:'attr', selector, name, equals} | {assert:'visible'|'hidden'|'focused', selector} | {assert:'text', selector, contains} | {assert:'count', selector, equals}",
-              ),
-          }),
-        ),
-      })
-      .describe("The flow to run."),
+    flow: flowSchema,
+    viewport: flowViewportSchema.optional().describe("Page size in CSS pixels. Also accepted as flow.viewport."),
   },
   run: async (args) => {
     const { runFlowVerify } = await import("@mizchi/vlmkit-markup/inspect/flow-verify.ts");
-    const report = await runFlowVerify({ source: args.source as string, flow: args.flow as never });
+    const flow = withFlowViewport(flowSchema.parse(args.flow), flowViewportSchema.optional().parse(args.viewport));
+    const report = await runFlowVerify({ source: args.source as string, flow });
     // The verdict line comes from the gate's own `headline`, so this tool and
     // `vlmkit verify flow` cannot describe the same report differently.
     const summary = `verify_flow: ${verifyFlowGate.headline!(report)}`;
-    return result(summary, report, !report.done);
+    return flowToolResult(summary, report);
   },
 };
 

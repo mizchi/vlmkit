@@ -70,7 +70,13 @@ npx vlmkit check design http://localhost:3000/ \
   --exclude ".maplibregl-ctrl" --exclude ".third-party-player"
 ```
 
-## MCP server (for Claude Code / any MCP client)
+## MCP server
+
+Connect a Streamable HTTP client to your hosted Kitesurf Worker at `/mcp` with
+`VLMKIT_MCP_TOKEN` as the bearer token. The Worker exposes deterministic tools
+including screenshots, responsive sweeps and Veriss. [Hosting and client setup](../packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · [Coverage](../packages/vlmkit-mcp/README.md#kitesurf-coverage-checklist)
+
+### Local MCP with Playwright
 
 `.mcp.json` in your project:
 
