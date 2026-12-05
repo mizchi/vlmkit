@@ -1,3 +1,5 @@
+import { STABLE_SELECTOR_JS } from "@mizchi/vlmkit-core/stable-selector.ts";
+
 export interface MotionComputedSample {
   selector: string;
   tagName: string;
@@ -167,31 +169,7 @@ export function analyzeMotionSamples(input: MotionDetectionInput): MotionDetecti
   };
 }
 
-export function collectMotionSamples(limit: number) {
-  // The one copy of `stableSelector` that is not `STABLE_SELECTOR_JS`, because this
-  // gate passes a real typed arrow to `page.evaluate` rather than assembling a script
-  // string. It must agree with the shared one, and `selector-uniqueness.test.ts` is
-  // what holds it there — it asserts the property on this gate's output, not on source.
-  function stableSelector(el: Element): string {
-    const id = el.getAttribute("id");
-    if (id) return `#${CSS.escape(id)}`;
-    const className = Array.from(el.classList)
-      .slice(0, 3)
-      .map((c) => `.${CSS.escape(c)}`)
-      .join("");
-    if (className) {
-      const classSelector = `${el.tagName.toLowerCase()}${className}`;
-      if (document.querySelectorAll(classSelector).length === 1) return classSelector;
-    }
-    const parent = el.parentElement;
-    if (!parent) return el.tagName.toLowerCase();
-    const siblings = Array.from(parent.children).filter((item) => item.tagName === el.tagName);
-    const nth = siblings.indexOf(el) + 1;
-    // The recursive prefix. Without it this returned `p:nth-of-type(1)` — the first
-    // `<p>` of every parent on the page — so a finding named nothing in particular.
-    return `${stableSelector(parent)} > ${el.tagName.toLowerCase()}:nth-of-type(${nth})`;
-  }
-
+function collectMotionSamples(limit: number, stableSelector: (element: Element) => string) {
   function cssTimeToMsInPage(value: string): number {
     const v = value.trim().toLowerCase();
     if (!v) return 0;
@@ -252,4 +230,13 @@ export function collectMotionSamples(limit: number) {
     if (samples.length >= limit) break;
   }
   return { cssText: cssText.join("\n"), unreadable, samples };
+}
+
+export type MotionMeasurement = ReturnType<typeof collectMotionSamples>;
+
+export function motionMeasurementScript(limit: number): string {
+  return `(() => {
+    ${STABLE_SELECTOR_JS}
+    return (${collectMotionSamples.toString()})(${JSON.stringify(limit)}, stableSelector);
+  })()`;
 }

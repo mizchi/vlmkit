@@ -25,7 +25,12 @@ import { type PageLoadOptions, navigatePage, navigationOptions } from "@mizchi/v
 import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
 import { sourceToUrl } from "@mizchi/vlmkit-core/page-open.ts";
 
-import { analyzeMotionSamples, collectMotionSamples, type MotionDetectionReport } from "./motion-measurement.ts";
+import {
+  analyzeMotionSamples,
+  motionMeasurementScript,
+  type MotionDetectionReport,
+  type MotionMeasurement,
+} from "./motion-measurement.ts";
 
 export {
   analyzeMotionSamples,
@@ -59,7 +64,7 @@ export async function runMotionDetection(options: MotionDetectionOptions): Promi
       await navigatePage(page, url, options);
     }
 
-    const result = await page.evaluate(collectMotionSamples, maxSamples);
+    const result = await page.evaluate<MotionMeasurement>(motionMeasurementScript(maxSamples));
 
     // Fetch what the page was not allowed to read. `page.request` is the browser
     // context's own client, so it is not bound by the document's opaque origin;

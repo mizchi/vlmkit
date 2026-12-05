@@ -62,7 +62,11 @@ import {
   COLLECT_COMPOSITION,
 } from "@mizchi/vlmkit-markup/style/style-measurement.ts";
 import { COLLECT_STARVED_TEXT } from "@mizchi/vlmkit-markup/stress/responsive-measurement.ts";
-import { analyzeMotionSamples, collectMotionSamples } from "@mizchi/vlmkit-markup/style/motion-measurement.ts";
+import {
+  analyzeMotionSamples,
+  motionMeasurementScript,
+  type MotionMeasurement,
+} from "@mizchi/vlmkit-markup/style/motion-measurement.ts";
 import { STYLE_SNAPSHOT_FORMAT } from "@mizchi/vlmkit-markup/style/style-snapshot-format.ts";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -94,7 +98,7 @@ interface Evidence {
   color: ColorRolesInput;
   tokens: DesignTokenSample[];
   styles: unknown;
-  motion: ReturnType<typeof collectMotionSamples>;
+  motion: MotionMeasurement;
   starved: StarvedTextSample[];
 }
 
@@ -230,7 +234,7 @@ async function measureEvidence(
     color: COLLECT_COLOR_ROLES,
     tokens: COLLECT_TOKEN_SAMPLES,
     styles: COLLECT_VERISS_INPUT,
-    motion: `(${collectMotionSamples.toString()})(${options.maxSamples ?? 100})`,
+    motion: motionMeasurementScript(options.maxSamples ?? 100),
     starved: COLLECT_STARVED_TEXT,
   };
   const probes = new Set([...names.flatMap((name) => [...gates[name].probes]), ...extra]);

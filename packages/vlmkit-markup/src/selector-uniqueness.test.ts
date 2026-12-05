@@ -21,7 +21,7 @@ import { runMotionDetection } from "./style/motion-detect.ts";
  * elements, all three carrying the identical selector `div:nth-of-type(1)`.
  *
  * These tests assert the property, not the source, because the source is exactly what
- * was allowed to diverge. The last case is the one that catches a seventh copy.
+ * was allowed to diverge. The last case catches copies introduced by new callers.
  */
 
 const dir = mkdtempSync(join(tmpdir(), "vlmkit-selector-"));
@@ -130,12 +130,8 @@ describe("STABLE_SELECTOR_JS", () => {
   }, 60_000);
 });
 
-describe("the one copy that is not the shared string", () => {
+describe("check motion", () => {
   it("`check motion` names distinct elements distinctly", async () => {
-    // `motion-detect.ts` passes a real typed arrow to `page.evaluate`, so it cannot
-    // interpolate `STABLE_SELECTOR_JS` and carries its own copy. This is what holds the
-    // two in agreement: before the fix it reported both `.box` elements as
-    // `div:nth-of-type(1)`.
     const report = await runMotionDetection({ source: fixture });
     const selectors = report.samples.map((sample) => sample.selector).filter(Boolean);
     assert.ok(selectors.length >= 2, `expected several animated elements, got ${selectors.length}`);
@@ -146,8 +142,8 @@ describe("the one copy that is not the shared string", () => {
   }, 120_000);
 });
 
-describe("no seventh copy", () => {
-  it("only the shared module and motion-detect define `stableSelector`", () => {
+describe("selector implementations", () => {
+  it("only the shared module defines `stableSelector`", () => {
     // The check that survives the next refactor. A new gate copying the helper is how
     // this happened the first time, and a copy is invisible to any test of behaviour it
     // is not yet wired into.
@@ -160,7 +156,7 @@ describe("no seventh copy", () => {
     });
     assert.deepEqual(
       definers.sort(),
-      ["packages/vlmkit-core/src/stable-selector.ts", "packages/vlmkit-markup/src/style/motion-detect.ts"],
+      ["packages/vlmkit-core/src/stable-selector.ts"],
       "a new copy of `stableSelector` — interpolate STABLE_SELECTOR_JS instead. Three of " +
         "the original six copies had silently lost the recursive call.",
     );

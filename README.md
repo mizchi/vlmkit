@@ -243,6 +243,7 @@ flowchart BT
   p8 --> p4
   p8 --> p7
   p9 --> p4
+  p9 --> p7
   p9 --> p8
   p10 --> p1
 ```
