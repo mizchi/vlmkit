@@ -33,9 +33,8 @@ export interface StaticReport {
 
 type AnalyzeHTML = (
   html: string,
-  options: Record<string, unknown>,
-) => {
-  status: string;
+  options: Parameters<typeof import("veriss/html").analyzeHTML>[1] & { shorthandConflicts: "warning" },
+) => ReturnType<typeof import("veriss/html").analyzeHTML> & {
   layoutWarnings?: {
     code: string;
     message: string;
@@ -43,7 +42,6 @@ type AnalyzeHTML = (
     property?: string;
     css?: { line?: number; property?: string; selector?: string }[];
   }[];
-  diagnostics?: { code: string; severity: string }[];
 };
 
 let loaded: Promise<AnalyzeHTML | null> | undefined;
@@ -63,7 +61,7 @@ export function loadVeriss(): Promise<AnalyzeHTML | null> {
  * counted. (An empty <style>, <script>, <link> or <noscript> is an element veriss cannot lay out;
  * <template> is never rendered and still a child. Only :nth-of-type over those tags reads otherwise.)
  */
-const RENDERED_HTML_JS = `(() => {
+export const RENDERED_HTML_JS = `(() => {
   const root = document.documentElement.cloneNode(true);
   const head = root.querySelector("head");
   if (head) for (const el of [...head.children]) if (el.localName !== "meta" && el.localName !== "title") el.remove();
@@ -79,7 +77,7 @@ const RENDERED_HTML_JS = `(() => {
  */
 /** The most image sizes veriss 0.1 accepts in `images` (more is an invalid option, and the whole report is lost). */
 const MAX_IMAGES = 1024;
-const LOADED_IMAGES_JS = `(() => {
+export const LOADED_IMAGES_JS = `(() => {
   // A null-prototype map: an image named "constructor" is a key like any other.
   const out = Object.create(null);
   let count = 0;
@@ -130,6 +128,18 @@ export async function renderedInput(page: Page, inspector: CssInspector): Promis
     string,
     { width: number; height: number }
   >;
+  return { html, images, ...joinStyleSheets(sheetTexts) };
+}
+
+export interface StyleSheetText {
+  sheet: string;
+  text: string;
+  firstFileLine: number;
+  media?: string;
+}
+
+/** Join in cascade order, keeping a mapping from joined lines back to each source. */
+export function joinStyleSheets(sheetTexts: readonly StyleSheetText[]): { css: string; sheets: SheetSpan[] } {
   // A sheet with a media condition goes in under it, one line before its own first line.
   const texts = sheetTexts.map((s) => (s.media ? `@media ${s.media} {\n${s.text}\n}` : s.text));
   const sheets: SheetSpan[] = sheetTexts.map((s, i) => ({
@@ -137,7 +147,7 @@ export async function renderedInput(page: Page, inspector: CssInspector): Promis
     firstFileLine: s.media ? s.firstFileLine - 1 : s.firstFileLine,
     lines: texts[i]!.split("\n").length,
   }));
-  return { html, css: texts.join("\n"), sheets, images };
+  return { css: texts.join("\n"), sheets };
 }
 
 export async function runStatic(
@@ -154,6 +164,16 @@ export async function runStatic(
     };
   const input = await renderedInput(page, inspector);
   if ("skipped" in input) return input;
+  const analyzed = analyzeStaticInput(analyzeHTML, input, height, { widths });
+  return "skipped" in analyzed ? analyzed : analyzed.report;
+}
+
+export function analyzeStaticInput(
+  analyzeHTML: AnalyzeHTML,
+  input: RenderedInput,
+  height: number,
+  { widths = { min: 320, max: 1920 }, includeLayoutChecks = false } = {},
+): { report: StaticReport; analysis: ReturnType<AnalyzeHTML> } | { skipped: string } {
   const { html, images, sheets } = input;
   const started = performance.now();
   let r: ReturnType<AnalyzeHTML>;
@@ -166,13 +186,14 @@ export async function runStatic(
       ...(Object.keys(images).length ? { images } : {}),
       // A shorthand beside its own longhand is how hand-written CSS overrides one side: a warning, and laid out.
       shorthandConflicts: "warning",
+      ...(includeLayoutChecks ? { integrity: true, accessibility: true } : {}),
     });
   } catch (error) {
     return { skipped: `veriss could not read the page: ${error instanceof Error ? error.message : String(error)}` };
   }
   const unknown: Record<string, number> = {};
   for (const d of r.diagnostics ?? []) if (d.severity === "unknown") unknown[d.code] = (unknown[d.code] ?? 0) + 1;
-  return {
+  const report: StaticReport = {
     status: r.status,
     // One warning per declaration it names: an inert-declaration warning lists each property with its own line.
     warnings: (r.layoutWarnings ?? []).flatMap((w) =>
@@ -196,4 +217,5 @@ export async function runStatic(
     images: Object.keys(images).length,
     ms: Math.round(performance.now() - started),
   };
+  return { report, analysis: r };
 }

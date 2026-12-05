@@ -16,7 +16,7 @@ import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "@mizchi/vlmkit-core/
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { applyRuleTiers, hiddenByRuleNote } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";
 import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
-import { STYLE_SAMPLING_JS } from "./style-sampling.ts";
+import { COLLECT_COMPOSITION } from "./style-measurement.ts";
 import {
   judgeComposition,
   type CompositionFinding,
@@ -26,64 +26,8 @@ import {
 } from "@mizchi/vlmkit-judge/composition.ts";
 import { parseSceneElements, sceneToCompositionInput } from "@mizchi/vlmkit-judge/scene.ts";
 
+export { COLLECT_COMPOSITION } from "./style-measurement.ts";
 export * from "@mizchi/vlmkit-judge/composition.ts";
-
-// ---------------------------------------------------------------------------
-// Browser collection
-
-/**
- * Collect every visible layout box.
- *
- * `leaf` is computed after the walk because it needs descendants: a box carries
- * text of its own only if none of its collected descendants does. That
- * distinction is what makes the body-size estimate the size of actual
- * paragraphs rather than of every wrapper that inherits one.
- */
-export const COLLECT_COMPOSITION = `(() => {
-  ${STYLE_SAMPLING_JS}
-  const boxes = [];
-  const indexOf = new Map();
-  for (const el of document.querySelectorAll("body *")) {
-    // An SVG's internals are drawing instructions, not layout boxes.
-    if (el.closest("svg")) continue;
-    if (!visible(el)) continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) continue;
-    const cs = getComputedStyle(el);
-    // display:contents has no box, so it must not become a grouping parent.
-    if (cs.display === "contents") continue;
-    let parent = -1;
-    for (let p = el.parentElement; p; p = p.parentElement) {
-      if (indexOf.has(p)) { parent = indexOf.get(p); break; }
-    }
-    const i = boxes.length;
-    indexOf.set(el, i);
-    const tag = el.tagName.toLowerCase();
-    boxes.push({
-      i, parent, selector: path(el), tag,
-      heading: /^h[1-6]$/.test(tag) ? Number(tag.slice(1)) : 0,
-      x: Math.round(r.x * 10) / 10,
-      y: Math.round((r.y + window.scrollY) * 10) / 10,
-      w: Math.round(r.width * 10) / 10,
-      h: Math.round(r.height * 10) / 10,
-      position: cs.position,
-      fontSize: px(cs.fontSize),
-      fontWeight: Number(cs.fontWeight) || 400,
-      bg: cs.backgroundColor,
-      border: px(cs.borderTopWidth),
-      radius: px(cs.borderTopLeftRadius),
-      textLen: (el.textContent || "").trim().length,
-      leaf: false,
-    });
-  }
-  const hasTextDescendant = new Array(boxes.length).fill(false);
-  for (const b of boxes) {
-    if (b.textLen === 0) continue;
-    for (let p = b.parent; p >= 0; p = boxes[p].parent) hasTextDescendant[p] = true;
-  }
-  for (const b of boxes) b.leaf = b.textLen > 0 && !hasTextDescendant[b.i];
-  return { boxes, viewport: { width: window.innerWidth, height: window.innerHeight } };
-})()`;
 
 export interface CompositionOptions extends CompositionJudgeOptions {
   source: string;

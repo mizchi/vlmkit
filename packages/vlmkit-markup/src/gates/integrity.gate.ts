@@ -48,15 +48,13 @@ import {
   optionalInt,
 } from "@mizchi/vlmkit-core/plugin/args.ts";
 import { formatInstant } from "@mizchi/vlmkit-judge/frames.ts";
+import { integrityViewport } from "../inspect/integrity-measurement.ts";
 
 /**
  * This gate's own flags that take a value, so the value is not read as the page source:
  * `--timeline-at 0,150 page.html` read `0,150` as the page before these were listed.
  */
 const VALUE_FLAGS = ["--timeline-at", "--frames", "--viewport"];
-
-/** Heights the CLI has always paired with its default sweep widths. */
-const VIEWPORT_HEIGHTS: Record<number, number> = { 1280: 800, 768: 900, 375: 700 };
 
 export const integrityGate = defineGate<IntegrityReport, IntegrityOptions>({
   id: "check.integrity",
@@ -256,7 +254,7 @@ ${ALLOW_HELP}`,
       ...(only
         ? { viewports: [only] }
         : widths && widths.length > 0
-          ? { viewports: widths.map((width) => ({ width, height: VIEWPORT_HEIGHTS[width] ?? 800 })) }
+          ? { viewports: widths.map(integrityViewport) }
           : {}),
       ...(maxFindings !== undefined ? { maxFindings } : {}),
       ...(timeout !== undefined ? { timeout } : {}),

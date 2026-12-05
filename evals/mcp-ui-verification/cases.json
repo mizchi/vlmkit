@@ -1,0 +1,29 @@
+{
+  "source": "https://mizchi.github.io/zust/",
+  "trialsPerCase": 2,
+  "toolCallBudget": 10,
+  "timeoutSeconds": 150,
+  "readOnlyTools": [
+    "capture_screenshot", "check_a11y_contrast", "check_a11y_focus", "check_a11y_touch",
+    "check_a11y_tree", "check_accessible_names", "check_asset", "check_box_layout",
+    "check_breakpoints", "check_color", "check_composition", "check_copy", "check_css",
+    "check_design", "check_drift_component", "check_element_copy", "check_equivalence",
+    "check_grounding", "check_integrity", "check_layout", "check_motion", "check_reset",
+    "check_responsive", "check_static", "check_tokens", "compare_screenshots", "inspect_elements",
+    "scan_breakpoints", "scan_scroll", "scan_style", "stress_i18n", "verify_flow"
+  ],
+  "cases": [
+    {
+      "id": "initial-audit",
+      "task": "Prepare a release check for the initial view at 375×700 and 1280×800. Determine whether the page horizontally overflows at each size, whether the browser's accessibility tree has unnamed interactive controls, and what the static CSS analysis could determine, including any incomplete evidence."
+    },
+    {
+      "id": "keyboard-menu",
+      "task": "At 375×700, verify that the mobile navigation can be opened with the keyboard, that focus moves into it when opened, and that Escape closes it and restores focus to the trigger. Report the first four focus stops of the initial page in order."
+    },
+    {
+      "id": "open-menu-evidence",
+      "task": "At 375×700, verify that the mobile navigation is open and collect a screenshot or measured bounding box of the open drawer from that same page session. Determine whether the open drawer fits horizontally in the viewport. A measurement from the initial closed view or an assertion of visibility alone is insufficient."
+    }
+  ]
+}

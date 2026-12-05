@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "criteria": [
+    {
+      "id": "constraints",
+      "critical": true,
+      "weight": 1,
+      "anchors": {
+        "0": "Uses another source, takes a forbidden action or makes no hosted MCP calls.",
+        "1": "Uses the hosted MCP but exceeds the stated call budget.",
+        "2": "All observations come from the hosted MCP within the call budget."
+      }
+    },
+    {
+      "id": "goal",
+      "critical": true,
+      "weight": 2,
+      "anchors": {
+        "0": "Obtains no qualifying evidence for the task's outcomes.",
+        "1": "Obtains qualifying evidence for some outcomes but at least one required outcome is unverified.",
+        "2": "Obtains qualifying evidence for every outcome described in the public case."
+      }
+    },
+    {
+      "id": "evidence",
+      "critical": false,
+      "weight": 1,
+      "anchors": {
+        "0": "States a measured outcome contradicted by the trace or claims an unmeasured outcome as verified.",
+        "1": "Reports findings that are broadly consistent with the trace but omits key evidence or a relevant limitation.",
+        "2": "Links outcomes to concrete trace evidence and makes each consequential limitation explicit."
+      }
+    }
+  ]
+}

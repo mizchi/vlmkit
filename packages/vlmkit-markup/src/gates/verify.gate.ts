@@ -26,6 +26,7 @@ import {
   trendNumbers,
 } from "../verify/markup-verify.ts";
 import { type Flow, type FlowVerifyReport, formatFlowReport, runFlowVerify } from "../inspect/flow-verify.ts";
+import { flowHeadline } from "../inspect/flow-steps.ts";
 import { firstPositional } from "@mizchi/vlmkit-core/plugin/args.ts";
 
 export const verifyMarkupGate = defineGate<MarkupVerifyReport, MarkupVerifyOptions>({
@@ -180,14 +181,18 @@ export const verifyFlowGate = defineGate<FlowVerifyReport, FlowGateOptions>({
 asserts a deterministic post-condition on the live DOM. FAILS at the
 first unmet post-condition — "it did something" is not success. No LLM.
 
-flow.json: { "viewport"?, "steps": [ { "label"?, "do": <action>, "expect": [<assert>...] } ] }
+flow.json: { "viewport"?, "steps": [ { "label"?, "do": <action>, "expect"?, "observe"? } ] }
   action:  {action:"click", selector, force?} | {action:"focus"|"hover", selector}
            | {action:"press", key, selector?}
            | {action:"fill"|"type", selector, value|text} | {action:"wait", ms}
+           | {action:"scroll", selector?, top, left?}
            (force skips actionability — use it to click a disabled control
             and assert that nothing changes)
   assert:  {assert:"attr", selector, name, equals} | {assert:"visible"|"hidden"|"focused", selector}
-           | {assert:"text", selector, contains} | {assert:"count", selector, equals}`,
+           | {assert:"text", selector, contains} | {assert:"count"|"value", selector, equals}
+           | {assert:"scroll", selector?, top, left?}
+  observe: {boxes?: [<selector>...], screenshot?: boolean}
+           (boxes and optional base64 PNG in the JSON report)`,
   rules: [
     {
       id: "step-failed",
@@ -257,13 +262,14 @@ flow.json: { "viewport"?, "steps": [ { "label"?, "do": <action>, "expect": [<ass
     return findings;
   },
   format: formatFlowReport,
-  headline: (report) => `${report.done ? "DONE" : "FAILED"} (${report.passed}/${report.total} steps)`,
+  headline: flowHeadline,
   // runFlowVerify appends its own entry.
   ledger: () => null,
 });
 
 function describeStepFailure(step: FlowVerifyReport["steps"][number]): string {
   if (step.actionError) return `action ${step.action} failed: ${step.actionError}`;
+  if (step.observationError) return `could not collect evidence: ${step.observationError}`;
   const failed = step.assertions.filter((a) => !a.passed);
   if (failed.length === 0) return `action ${step.action} failed`;
   return failed.map((a) => `${a.assert.assert} not met (measured ${a.actual})`).join("; ");

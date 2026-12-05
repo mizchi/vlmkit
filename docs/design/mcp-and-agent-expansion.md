@@ -145,3 +145,49 @@ vlmkit が持ち込める唯一の差別化は **"verified agent"**:
 ### 順序の推奨
 A(MCP 露出、キー不要、低リスク、即価値)→ B の MVP(`act` 1 ループ)→
 ベンチで "verified success rate" を数値化 → 判断。
+
+## Kitesurf の対話フローを直接 CDP に接続する（2026-12-05）
+
+`verify_flow` と `check_a11y_focus` は、MCP 呼び出しごとに Kitesurf の CDP
+WebSocket を1本開き、同じページで操作と観測を完了する。設定で接続方式を選ぶ。
+直接接続を有効にした環境では両ツールを WebSocket に送り、移行中は既存の
+`/script` を設定で選べる。静的検査は引き続き Browser Run の Quick Actions を使う。
+
+### 実測
+
+- `/script` は20ms間隔で CDP を144回呼んでも3.008秒で切断された。
+- Node.js から直接接続した zust のフローは、4.5秒待機した後の撮影と
+  Escape によるフォーカス復帰まで約8秒で完了した。
+- ローカルの workerd も `fetch()` で HTTP 101 を受け取った。既存のフロー実行ロジックを
+  この接続で動かし、375×700 の zust でメニューを開き、4.5秒後に幅280pxの座標と
+  PNG を取得し、Escape で閉じて `#menu` にフォーカスが戻るまで約10.54秒だった。
+  Cloudflare エッジ上での受け入れ試験は未実施。
+
+### 接続とフローの境界
+
+1. Workers の `fetch()` で、固定された Cloudflare API ホストの
+   `/browser-run/devtools/browser?browser=kitesurf` に WebSocket Upgrade を送る。
+   アカウント ID と Browser Rendering Edit 権限の専用トークンはサーバー設定に置く。
+   Authorization を付ける先はこの Upgrade に限定する。
+   [Kitesurf の接続仕様](https://developers.cloudflare.com/browser-run/kitesurf/#use-kitesurf-with-the-cdp-endpoint)
+   · [認証](https://developers.cloudflare.com/browser-run/cdp/)
+2. 接続層が初期ページに attach し、CDP 応答 ID とページの session ID を照合する。
+   既存の `Cdp.send/on` を実装することで、操作、フォーカス巡回、DOM アサーションと
+   画像取得のロジックを共有する。移行中の `/script` も同じ実行ロジックを使う。
+3. 対象 URL の検証と `Fetch.requestPaused` による HTTPS オリジン制限を再利用し、
+   リクエストの監視を有効にしてからページを開く。許可外リダイレクトや
+   予期しないページターゲットは実行中断の条件とする。Kitesurf は Browser Run の
+   Guardrails 非対応なので、ページとサブリソースの拒否動作を受け入れ試験に含める。
+   [Guardrails の対応範囲](https://developers.cloudflare.com/browser-run/features/guardrails/)
+
+### 終了と移行判定
+
+接続開始から既存の30秒をフロー全体の期限とし、CDP コマンドも残り時間に収める。
+クライアント切断、期限超過、CDP 切断で待機中のコマンドを解除し、接続を閉じる。
+ボタンを押した直後に応答を失うと操作結果は不明になるため、接続が成立する前だけ
+自動再試行の対象とする。途中まで確定した結果と中断箇所を返し、フォーカス巡回は
+`not-judged` として扱う。 [Workers のリクエストキャンセル](https://developers.cloudflare.com/workers/runtime-apis/request/)
+
+エッジ上の受け入れ試験では、4.5秒待機を挟むフローとフォーカス巡回に加え、
+許可外リダイレクト、CDP 切断、クライアントキャンセルを確認する。操作の重複が
+なく、取得済みの証拠が返ることを確認してから直接接続を既定にする。

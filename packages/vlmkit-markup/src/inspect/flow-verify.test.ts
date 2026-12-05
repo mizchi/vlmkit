@@ -2,33 +2,94 @@ import assert from "node:assert";
 import { test } from "vite-plus/test";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { runFlowVerify, type Flow } from "./flow-verify.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = join(REPO_ROOT, "fixtures/auto-markup-proof/interactive/reference.html");
 
-test("verify flow: a satisfied disclosure + switch flow reaches DONE", { timeout: 120_000 }, async () => {
-  const flow: Flow = {
-    steps: [
-      {
-        label: "open shipping",
-        do: { action: "click", selector: "#shipping-toggle" },
-        expect: [
-          { assert: "attr", selector: "#shipping-toggle", name: "aria-expanded", equals: "true" },
-          { assert: "visible", selector: "#shipping-panel" },
+test("verify flow checks live form values and absolute scroll positions", { timeout: 120_000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vlmkit-flow-edit-"));
+  try {
+    const source = join(dir, "index.html");
+    await writeFile(
+      source,
+      `<!doctype html><style>body{min-height:1800px} #panel{height:100px;overflow:auto}</style>
+      <input id="field" value="old">
+      <div id="panel"><div style="height:500px">Scrollable content</div></div>`,
+    );
+    const report = await runFlowVerify({
+      source,
+      flow: {
+        steps: [
+          {
+            do: { action: "fill", selector: "#field", value: "日本語" },
+            expect: [
+              { assert: "value", selector: "#field", equals: "日本語" },
+              { assert: "attr", selector: "#field", name: "value", equals: "old" },
+            ],
+          },
+          {
+            do: { action: "type", selector: "#field", text: "a" },
+            expect: [{ assert: "value", selector: "#field", equals: "日本語a" }],
+          },
+          {
+            do: { action: "scroll", selector: "#panel", top: 120 },
+            expect: [{ assert: "scroll", selector: "#panel", top: 120 }],
+          },
+          { do: { action: "scroll", top: 300 }, expect: [{ assert: "scroll", top: 300 }] },
         ],
       },
-      {
-        label: "toggle marketing switch",
-        do: { action: "click", selector: "#marketing-switch" },
-        expect: [{ assert: "attr", selector: "#marketing-switch", name: "aria-checked", equals: "true" }],
-      },
-    ],
-  };
-  const report = await runFlowVerify({ source: FIXTURE, flow });
-  assert.equal(report.done, true);
-  assert.equal(report.passed, 2);
+    });
+    assert.equal(report.done, true, JSON.stringify(report.steps));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
+
+test(
+  "verify flow: opening a disclosure and pressing Enter on a switch reaches DONE",
+  { timeout: 120_000 },
+  async () => {
+    const flow: Flow = {
+      viewport: { width: 375, height: 700 },
+      steps: [
+        {
+          label: "open shipping",
+          do: { action: "click", selector: "#shipping-toggle" },
+          expect: [
+            { assert: "attr", selector: "#shipping-toggle", name: "aria-expanded", equals: "true" },
+            { assert: "visible", selector: "#shipping-panel" },
+          ],
+          observe: { boxes: ["#shipping-panel", "#absent"], screenshot: true },
+        },
+        {
+          label: "toggle marketing switch",
+          do: { action: "press", selector: "#marketing-switch", key: "Enter" },
+          expect: [
+            { assert: "attr", selector: "#marketing-switch", name: "aria-checked", equals: "true" },
+            { assert: "focused", selector: "#marketing-switch" },
+          ],
+        },
+      ],
+    };
+    const report = await runFlowVerify({ source: FIXTURE, flow });
+    assert.equal(report.done, true);
+    assert.equal(report.passed, 2);
+    assert.deepEqual(report.viewport, flow.viewport);
+    assert.equal(report.steps[0]?.focused, "#shipping-toggle");
+    assert.equal(report.steps[1]?.focused, "#marketing-switch");
+    const boxes = report.steps[0]?.boxes;
+    assert.ok(boxes?.[0]?.rect && boxes[0].rect.width > 0);
+    assert.deepEqual(boxes?.[1], { selector: "#absent", rect: null });
+    const png = Buffer.from(report.steps[0]?.screenshot ?? "", "base64");
+    assert.equal(png.subarray(1, 4).toString(), "PNG");
+    assert.equal(png.readUInt32BE(16), 375);
+    assert.equal(png.readUInt32BE(20), 700);
+    assert.equal(report.steps[1]?.screenshot, undefined);
+  },
+);
 
 test("verify flow: an unmet post-condition FAILS and stops at that step", { timeout: 120_000 }, async () => {
   const flow: Flow = {
@@ -62,10 +123,13 @@ test("verify flow: focused / text / count assertions", { timeout: 120_000 }, asy
           { assert: "count", selector: '[role="tab"]', equals: 3 },
         ],
       },
+      { do: { action: "focus", selector: ".footer-link" }, expect: [{ assert: "focused", selector: ".footer-link" }] },
     ],
   };
   const report = await runFlowVerify({ source: FIXTURE, flow });
   assert.equal(report.done, true);
+  assert.equal(report.steps[2]?.focused, "a.footer-link");
+  assert.equal(report.steps[2]?.assertions[0]?.actual, "a.footer-link");
 });
 
 test(

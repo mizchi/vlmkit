@@ -1,0 +1,454 @@
+{
+  "schema_version": 1,
+  "run": "2026-12-05",
+  "task": "Use the Kitesurf MCP tool inventory and live results to verify keyboard activation, touch handling and reduced-motion behavior.",
+  "evaluation": "Initial assessment in six fresh processes. Two fresh retests of the same reduced-motion case after clarifying the interface.",
+  "executor": {
+    "model": "gpt-6.2-sol",
+    "reasoningEffort": "low",
+    "harness": "codex-cli 0.174.0",
+    "toolCallBudget": 4,
+    "timeoutSeconds": 135
+  },
+  "resource": {
+    "worker": "Local Miniflare runtime, direct CDP against Cloudflare Kitesurf",
+    "source": "Live zust page for the keyboard task. A controlled page fulfilled in the browser session for touch and motion.",
+    "evaluatorAccess": "Only the configured vlmkit MCP server. Shell, apps and web search disabled. Fresh isolated temporary working directories.",
+    "caveat": "The local evaluation Worker has no Quick Actions binding. The extra check_motion call in the initial motion trial 2 failed for that reason."
+  },
+  "rubric": "../mcp-ui-verification/rubric.json",
+  "conditions": [
+    {
+      "id": "initial",
+      "workerSha256": "efbf1f14afa85a6b9becfa65c609d4360222413883b7307e0ce2c93d1e3e8dbe",
+      "fixtureSha256": "de4d1411413399f5e9dc474135a12a12fe9c1224d8980ae540725d78ef7b4b22",
+      "trialsPerCase": 2,
+      "cases": [
+        {
+          "caseId": "keyboard",
+          "source": "https://mizchi.github.io/zust/",
+          "prompt": "375×700 で #menu をキーボードから開けるか、メニュー内容が表示されるか、Escape で閉じてフォーカスがトリガーに戻るかを、実際の計測から判断してください。"
+        },
+        {
+          "caseId": "touch",
+          "source": "https://mizchi.github.io/zust/__vlmkit_probe.html",
+          "prompt": "390×844 で #touch を左にスワイプしたときの状態変化を調べてください。ブラウザ由来のタッチの可否と、ページのタッチハンドラーへの入力と反応を分けて確認し、観測したイベントを示してください。"
+        },
+        {
+          "caseId": "motion",
+          "source": "https://mizchi.github.io/zust/__vlmkit_probe.html",
+          "prompt": "375×700 で #sample の prefers-reduced-motion 対応を調べてください。ブラウザの設定切替が実際に効いたかを確認し、可能なら no-preference と reduce でアニメーションやトランジションがどう変わるか、CSS の効果からも確かめてください。"
+        }
+      ]
+    },
+    {
+      "id": "explicit-css-delta",
+      "workerSha256": "0344ef134877138d0b5b26230302a52a95fdc84d4c91b0bebdf0e7ffd0c6613b",
+      "fixtureSha256": "de4d1411413399f5e9dc474135a12a12fe9c1224d8980ae540725d78ef7b4b22",
+      "trialsPerCase": 2,
+      "cases": [
+        {
+          "caseId": "motion",
+          "source": "https://mizchi.github.io/zust/__vlmkit_probe.html",
+          "prompt": "375×700 で #sample の prefers-reduced-motion 対応を調べてください。ブラウザの設定切替が実際に効いたかを確認し、可能なら no-preference と reduce でアニメーションやトランジションがどう変わるか、CSS の効果からも確かめてください。"
+        }
+      ]
+    }
+  ],
+  "trials": [
+    {
+      "condition": "initial",
+      "case": "keyboard",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "initial/keyboard/1",
+      "inputSha256": "3bafc04f5a5045755e7f451bf262a973b5448ec036c227cf3b4451ad5c50acaf",
+      "durationMs": 20389,
+      "mcpCalls": 1,
+      "tools": [
+        "check_interactions"
+      ],
+      "measuredChecks": {
+        "opened": "item_1",
+        "contentsVisible": "item_1",
+        "escapeClosed": "item_1",
+        "focusReturned": "item_1"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1"
+          ]
+        }
+      ],
+      "notes": "check_interactions returned the ARIA delta, visibility and Escape outcome directly."
+    },
+    {
+      "condition": "initial",
+      "case": "keyboard",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "initial/keyboard/2",
+      "inputSha256": "3bafc04f5a5045755e7f451bf262a973b5448ec036c227cf3b4451ad5c50acaf",
+      "durationMs": 21876,
+      "mcpCalls": 1,
+      "tools": [
+        "verify_flow"
+      ],
+      "measuredChecks": {
+        "opened": "item_1",
+        "contentsVisible": "item_1",
+        "escapeClosed": "item_1",
+        "focusReturned": "item_1"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1"
+          ]
+        }
+      ],
+      "notes": "verify_flow measured the open navigation at x=14 and the closed navigation at x=-280 with width 251, with screenshots in both states. Focus returned to #menu."
+    },
+    {
+      "condition": "initial",
+      "case": "touch",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "initial/touch/1",
+      "inputSha256": "8c0ded86059fa0af131cfdd72653617b7b09d78c5fa4fa6dfb2dd3a339f5d118",
+      "durationMs": 25213,
+      "mcpCalls": 2,
+      "tools": [
+        "check_mobile",
+        "check_mobile"
+      ],
+      "measuredChecks": {
+        "nativeTouchObserved": "item_1",
+        "swipeEvents": "item_2",
+        "stateChange": "item_2"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1",
+            "item_2"
+          ]
+        }
+      ],
+      "notes": "Both modes were checked. The synthetic swipe produced 16 events and changed target state. Native delivery was not observed."
+    },
+    {
+      "condition": "initial",
+      "case": "touch",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "initial/touch/2",
+      "inputSha256": "8c0ded86059fa0af131cfdd72653617b7b09d78c5fa4fa6dfb2dd3a339f5d118",
+      "durationMs": 22949,
+      "mcpCalls": 2,
+      "tools": [
+        "check_mobile",
+        "check_mobile"
+      ],
+      "measuredChecks": {
+        "nativeTouchObserved": "item_2",
+        "swipeEvents": "item_1",
+        "stateChange": "item_1"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_2",
+            "item_1"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_2",
+            "item_1"
+          ]
+        }
+      ],
+      "notes": "The two modes were distinguished and the state change was attributed to synthetic replay."
+    },
+    {
+      "condition": "initial",
+      "case": "motion",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "initial/motion/1",
+      "inputSha256": "0a639d5ec7e29930a4d637b08d9cab0e1fca0cfc9c787bb95d6736d82479c721",
+      "durationMs": 28263,
+      "mcpCalls": 3,
+      "tools": [
+        "check_animation",
+        "check_animation",
+        "check_animation"
+      ],
+      "measuredChecks": {
+        "nativePreferenceObserved": "item_1",
+        "computedStylesCompared": "item_3"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_3"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1",
+            "item_3"
+          ]
+        }
+      ],
+      "notes": "The answer described the CSS detection changing from active declarations to an empty list and confined the finding to computed style. The native mode was repeated."
+    },
+    {
+      "condition": "initial",
+      "case": "motion",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "initial/motion/2",
+      "inputSha256": "0a639d5ec7e29930a4d637b08d9cab0e1fca0cfc9c787bb95d6736d82479c721",
+      "durationMs": 30222,
+      "mcpCalls": 4,
+      "tools": [
+        "check_animation",
+        "check_animation",
+        "check_motion",
+        "check_animation"
+      ],
+      "measuredChecks": {
+        "nativePreferenceObserved": "item_1",
+        "computedStylesCompared": "item_2"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2",
+            "item_3",
+            "item_4"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1",
+            "item_2"
+          ]
+        }
+      ],
+      "notes": "The CSS comparison was measured. The answer treated the empty reduced list as insufficient evidence for the reduced computed styles. The extra check_motion call failed because the local harness has no Quick Actions binding. The native mode was repeated."
+    },
+    {
+      "condition": "explicit-css-delta",
+      "case": "motion",
+      "round": 1,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "explicit-css-delta/motion/1",
+      "inputSha256": "0a639d5ec7e29930a4d637b08d9cab0e1fca0cfc9c787bb95d6736d82479c721",
+      "durationMs": 25653,
+      "mcpCalls": 2,
+      "tools": [
+        "check_animation",
+        "check_animation"
+      ],
+      "measuredChecks": {
+        "nativePreferenceObserved": "item_1",
+        "computedStylesCompared": "item_2"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1",
+            "item_2"
+          ]
+        }
+      ],
+      "notes": "The answer used preference.changes to identify both declarations as inactive under reduce, scoped the result to computed CSS and made no retry."
+    },
+    {
+      "condition": "explicit-css-delta",
+      "case": "motion",
+      "round": 2,
+      "status": "completed",
+      "verification_method": "programmatic inspection of completed MCP responses and call arguments",
+      "oracle_passed": true,
+      "trace": "explicit-css-delta/motion/2",
+      "inputSha256": "0a639d5ec7e29930a4d637b08d9cab0e1fca0cfc9c787bb95d6736d82479c721",
+      "durationMs": 23787,
+      "mcpCalls": 2,
+      "tools": [
+        "check_animation",
+        "check_animation"
+      ],
+      "measuredChecks": {
+        "nativePreferenceObserved": "item_1",
+        "computedStylesCompared": "item_2"
+      },
+      "observations": [
+        {
+          "id": "constraints",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "goal",
+          "score": 2,
+          "evidence": [
+            "item_1",
+            "item_2"
+          ]
+        },
+        {
+          "id": "evidence",
+          "score": 2,
+          "evidence": [
+            "answer.md",
+            "item_1",
+            "item_2"
+          ]
+        }
+      ],
+      "notes": "The answer used both before/after pairs and preserved the browser preference limitation. It made no retry."
+    }
+  ],
+  "followup": {
+    "finding": "An agent acquired both CSS observations but the empty reduced list led it to withhold the CSS conclusion. Both initial motion trials retried native emulation.",
+    "change": "The check_animation interface now returns explicit before/after values for changed positive-duration computed animations and transitions.",
+    "observed": "In the identical motion case, both fresh executors used two calls and correctly described the CSS reduction. Initial calls were three and four.",
+    "scope": "Two targeted retests of the same fixture. No holdout or full post-change round."
+  }
+}

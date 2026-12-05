@@ -7,10 +7,14 @@
  */
 
 import type { z } from "zod";
+import type { FlowVerifyReport } from "@mizchi/vlmkit-markup/inspect/flow-steps.ts";
+
+type TextContent = { type: "text"; text: string };
+type PngContent = { type: "image"; mimeType: "image/png"; data: string };
 
 export interface McpToolResult {
-  /** Human/agent-readable one-liner + the report, as MCP text content. */
-  content: Array<{ type: "text"; text: string }>;
+  /** The verdict and report, followed by any evidence images. */
+  content: [TextContent, ...PngContent[]];
   /** True when the gate failed (verdict NOT ok/done). Surfaced to isError. */
   failed: boolean;
   /** The raw structured report, for tests and structured-content clients. */
@@ -30,4 +34,17 @@ export function toolResult(summary: string, structured: unknown, failed: boolean
     failed,
     structured,
   };
+}
+
+export function flowToolResult(summary: string, report: FlowVerifyReport) {
+  const images: PngContent[] = [];
+  const steps = report.steps.map(({ screenshot, ...step }) => {
+    if (!screenshot) return step;
+    images.push({ type: "image", mimeType: "image/png", data: screenshot });
+    return { ...step, screenshot: { contentIndex: images.length, mimeType: "image/png" } };
+  });
+  const structured = { ...report, steps };
+  const result = toolResult(summary, structured, !report.done);
+  result.content.push(...images);
+  return { ...result, structured };
 }

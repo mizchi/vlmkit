@@ -39,10 +39,6 @@
  * ```ts
  * const COLLECT = `(() => { ${STABLE_SELECTOR_JS} … })()`;
  * ```
- *
- * `motion-detect.ts` is the exception: it passes a real typed arrow to
- * `page.evaluate`, so it carries its own copy on purpose and the uniqueness test is
- * what holds the two in agreement.
  */
 export const STABLE_SELECTOR_JS = `
   function stableSelector(el) {

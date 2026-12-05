@@ -246,7 +246,7 @@ describe("a malformed flow is a usage error, not a page defect", () => {
     // The validator's lists are string literals, so a name added to FlowAction
     // or FlowAssert without a list entry would start rejecting a *valid* flow.
     // Loud rather than silent, but still wrong — pin it.
-    const source = readFileSync(fileURLToPath(new URL("./inspect/flow-verify.ts", import.meta.url)), "utf8");
+    const source = readFileSync(fileURLToPath(new URL("./inspect/flow-steps.ts", import.meta.url)), "utf8");
     const union = (kind: "action" | "assert") =>
       [...new Set([...source.matchAll(new RegExp(`\\{ ${kind}: "(\\w+)"`, "g"))].map((m) => m[1]!))].sort();
     assert.deepEqual([...FLOW_ACTIONS].sort(), union("action"));

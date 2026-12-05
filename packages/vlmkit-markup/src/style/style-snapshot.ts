@@ -29,7 +29,8 @@ import { buildDesignSampleScript, type DesignPolicyInput } from "./design-policy
 import { COLLECT_COMPOSITION, type CompositionInput } from "./composition.ts";
 import { COLLECT_COLOR_ROLES, type ColorRolesInput } from "./color-roles.ts";
 
-export const STYLE_SNAPSHOT_FORMAT = "vlmkit-style-snapshot/1";
+import { STYLE_SNAPSHOT_FORMAT } from "./style-snapshot-format.ts";
+export { STYLE_SNAPSHOT_FORMAT } from "./style-snapshot-format.ts";
 
 /** Where `scan style` writes when `--out` is not given. */
 export const DEFAULT_STYLE_SNAPSHOT = ".vlmkit/style-snapshot.json";

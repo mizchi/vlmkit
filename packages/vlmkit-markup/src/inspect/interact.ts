@@ -709,7 +709,10 @@ async function liveShot(page: Page, options: Parameters<Page["screenshot"]>[0]):
     try {
       return await page.screenshot(options);
     } catch (error) {
-      if (attempt >= 4 || !NAVIGATED.test(String(error))) throw error;
+      const message = String(error);
+      // Chromium can lose the screenshot surface as the next document takes over.
+      const surfaceUnavailable = message.includes("Page.captureScreenshot): Unable to capture screenshot");
+      if (attempt >= 4 || (!NAVIGATED.test(message) && !surfaceUnavailable)) throw error;
       await page.waitForLoadState("load").catch(() => {});
     }
   }

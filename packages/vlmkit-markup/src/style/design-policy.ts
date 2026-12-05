@@ -20,7 +20,7 @@ import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "@mizchi/vlmkit-core/
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { applyRuleTiers, hiddenByRuleNote } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";
 import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
-import { STYLE_SAMPLING_JS } from "./style-sampling.ts";
+import { buildDesignSampleScript } from "./style-measurement.ts";
 import {
   judgeDesignPolicy,
   type DesignFinding,
@@ -31,6 +31,7 @@ import {
 
 import { parseSceneElements, sceneToDesignPolicyInput } from "@mizchi/vlmkit-judge/scene.ts";
 
+export { COLLECT_DESIGN_SAMPLES, buildDesignSampleScript } from "./style-measurement.ts";
 export * from "@mizchi/vlmkit-judge/design-policy.ts";
 
 export interface DesignPolicyOptions extends DesignJudgeOptions {
@@ -45,134 +46,6 @@ export interface DesignPolicyOptions extends DesignJudgeOptions {
   storageState?: string;
   /** `prefers-color-scheme` to emulate (`--color-scheme`). */
   colorScheme?: ColorScheme;
-}
-
-/**
- * Collect role-grouped style signatures and spacing usage.
- *
- * Role inference is deliberately narrow: an explicit `role`, or a tag whose
- * semantics are unambiguous. `input`, `select` and `textarea` are kept as
- * SEPARATE roles — grouping them as one "field" role produced a false drift
- * signal in the study, because the browser styles them differently by design.
- *
- * Non-resting states (disabled, pressed, expanded, current, selected,
- * checked) are excluded: a pressed button legitimately differs from an
- * unpressed one. Measured impact — this alone took the S19 fixture from 6
- * apparent signatures to 3 real ones.
- */
-export const COLLECT_DESIGN_SAMPLES = `(() => {
-  const excludedSelectors = [];
-  const exclusions = excludedSelectors.map((selector) => {
-    try {
-      return { selector, matches: document.querySelectorAll(selector).length, elements: 0 };
-    } catch (error) {
-      throw new Error('invalid --exclude selector "' + selector + '": ' + error.message);
-    }
-  });
-  ${STYLE_SAMPLING_JS}
-  const STATE = ":disabled,[aria-disabled=true],[aria-pressed=true],[aria-expanded=true],[aria-current],[aria-selected=true],:checked";
-  // Text the browser paints that the DOM does not expose as a child text node:
-  // input[type=button] paints its \`value\`, a text input paints its value and
-  // placeholder, a select paints the chosen option. textContent is "" for all
-  // three, so a textContent-only test would drop the font comparison from
-  // exactly the elements whose entire box is text.
-  const IMPLICIT_TEXT = "input,select,textarea";
-  // <title>/<desc> inside an SVG are tooltip and a11y metadata, never painted.
-  // MapLibre's zoom buttons carry <title>Zoom in</title>, which would otherwise
-  // make every icon-only control read as text-bearing and defeat the whole fix.
-  const UNPAINTED_TEXT = "script,style,template,title,desc,metadata";
-  const paintsText = (el) => {
-    if (el.matches && el.matches(IMPLICIT_TEXT)) return true;
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.nodeValue || !node.nodeValue.trim()) continue;
-      if (node.parentElement && node.parentElement.closest(UNPAINTED_TEXT)) continue;
-      return true;
-    }
-    // An icon-FONT glyph lives in generated content and scales with font-size,
-    // so \`content: "\\f00c"\` makes the font observable even with no child text.
-    // A url()/gradient \`content\` is an image and does not.
-    for (const pseudo of ["::before", "::after"]) {
-      const content = getComputedStyle(el, pseudo).content;
-      if (!content || content === "none" || content === "normal") continue;
-      if (/^(url|image|image-set|linear-gradient|radial-gradient|conic-gradient|element)\\(/.test(content)) continue;
-      if (/^["']\\s*["']$/.test(content)) continue;
-      return true;
-    }
-    return false;
-  };
-  const roleOf = (el) => {
-    const explicit = el.getAttribute("role");
-    if (explicit) return explicit.trim();
-    const tag = el.tagName.toLowerCase();
-    if (tag === "button") return "button";
-    if (tag === "input") {
-      const t = (el.type || "text").toLowerCase();
-      return /^(button|submit|reset)$/.test(t) ? "button" : "input:" + t;
-    }
-    if (tag === "select" || tag === "textarea") return tag;
-    if (/^h[1-6]$/.test(tag)) return tag;
-    return null;
-  };
-  const samples = [], spacing = [];
-  // Tally the skipped elements BY TAG. \`skipped: 28\` alone is uninterpretable —
-  // v6's adopting agent could not tell whether 28 of 30 meant "the page is
-  // ordinary layout markup" or "the measurement broke". \`div x24, p x3\` answers
-  // it at a glance, and answers it with the page's own markup rather than prose.
-  const skippedTags = {};
-  let skipped = 0, statefulSkipped = 0, excludedElements = 0;
-  for (const el of document.querySelectorAll("body *")) {
-    // The FIRST matching selector owns the element, so the per-selector counts
-    // sum to \`excludedElements\` even when two exclusions nest. A report whose
-    // rows disagree with its own total is worse than no rows.
-    const owner = excludedSelectors.findIndex((selector) => el.closest(selector));
-    if (owner >= 0) {
-      exclusions[owner].elements++;
-      excludedElements++;
-      continue;
-    }
-    if (!visible(el)) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) continue;
-    const cs = getComputedStyle(el);
-    for (const prop of ["paddingTop","paddingBottom","paddingLeft","paddingRight","marginTop","marginBottom","rowGap","columnGap"]) {
-      const v = px(cs[prop]);
-      if (v > 0) spacing.push({ selector: path(el), property: prop, value: v });
-    }
-    const role = roleOf(el);
-    if (!role) {
-      skipped++;
-      const tag = el.tagName.toLowerCase();
-      skippedTags[tag] = (skippedTags[tag] || 0) + 1;
-      continue;
-    }
-    if (el.matches && el.matches(STATE)) { statefulSkipped++; continue; }
-    // Rendered height is deliberately NOT in the signature: a button that is
-    // taller only because its label wrapped is not a design inconsistency.
-    //
-    // The style FACTS, not the signature: the judge's designSample() joins them
-    // (box and font halves, so a text-free element compares on the box alone),
-    // which is what lets a scene from another renderer be compared the same way.
-    samples.push({
-      role,
-      selector: path(el),
-      padding: [px(cs.paddingTop), px(cs.paddingRight), px(cs.paddingBottom), px(cs.paddingLeft)],
-      radius: px(cs.borderTopLeftRadius),
-      borderWidth: px(cs.borderTopWidth),
-      background: cs.backgroundColor,
-      fontSize: px(cs.fontSize),
-      fontWeight: cs.fontWeight,
-      textFree: !paintsText(el),
-    });
-  }
-  return { samples, spacing, skipped, skippedTags, statefulSkipped, exclusions, excludedElements };
-})()`;
-
-export function buildDesignSampleScript(excludeSelectors: readonly string[] = []): string {
-  return COLLECT_DESIGN_SAMPLES.replace(
-    "const excludedSelectors = [];",
-    `const excludedSelectors = ${JSON.stringify([...excludeSelectors])};`,
-  );
 }
 
 export async function runDesignPolicyCheck(options: DesignPolicyOptions): Promise<DesignPolicyReport> {

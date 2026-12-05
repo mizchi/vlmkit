@@ -161,7 +161,7 @@ Everything is key-free unless marked `[key]`. Every command, one line each:
 | <img src="docs/assets/icons/wrench.webp" width="20" height="20" alt="" /> Repair | `heal selector` (dead selector) · `heal markup` `[key]` (LLM auto-fix from a kickback) |
 | <img src="docs/assets/icons/stack.webp" width="20" height="20" alt="" /> Run gates over a whole site | `batch --gate "check integrity" "routes/**/*.html"` (parallel, `--shard i/n`, per-job timing) · `gates run` (same, from one reviewed config) |
 | <img src="docs/assets/icons/bell-off.webp" width="20" height="20" alt="" /> Audit what has been silenced | `gates suppressions` — every suppression with reason, owner, expiry; expired ones stop applying |
-| <img src="docs/assets/icons/plug.webp" width="20" height="20" alt="" /> Wire into agents / pipelines | `mcp` (gate tools over stdio) · `contract` · `workflow` · `markup-loop` · `api` · `bench` · `skill` |
+| <img src="docs/assets/icons/plug.webp" width="20" height="20" alt="" /> Wire into agents / pipelines | [Hosted MCP on Cloudflare Workers](packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · `mcp` (local) · `contract` · `workflow` · `markup-loop` · `api` · `bench` · `skill` |
 
 Task-routing recipes and done-condition sets:
 [`docs/markup-assist.md`](./docs/markup-assist.md).
@@ -243,6 +243,7 @@ flowchart BT
   p8 --> p4
   p8 --> p7
   p9 --> p4
+  p9 --> p7
   p9 --> p8
   p10 --> p1
 ```
