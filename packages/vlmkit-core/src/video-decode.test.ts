@@ -865,13 +865,13 @@ describe("scanVideo: what review found, held", () => {
     assert.deepEqual([px.width, px.height], [64, 64]);
     assert.equal(px.data[0], 255, "the 1px white column is still white, not averaged away");
     const full = join(dir, "sar-full.mkv");
+    // Set the full-range luma samples directly: swscale in FFmpeg 6 can map
+    // the limited-range white to 253 when generating this fixture.
     ffmpeg(
       "-f",
       "lavfi",
       "-i",
-      "color=c=black:s=64x32:r=10:d=0.3,drawbox=x=32:y=0:w=32:h=32:c=white:t=fill",
-      "-vf",
-      "scale=out_range=pc:out_color_matrix=bt709,format=yuv420p,setsar=2",
+      "nullsrc=s=64x32:r=10:d=0.3,format=yuv420p,geq=lum='if(lt(X,32),0,255)':cb=128:cr=128,setsar=2",
       "-color_range",
       "pc",
       "-colorspace",
