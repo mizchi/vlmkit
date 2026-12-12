@@ -43,6 +43,7 @@ import {
   type FramesManifest,
   type FramesVideo,
   type VideoSelection,
+  type VideoTranscript,
 } from "@mizchi/vlmkit-judge/frames.ts";
 import { browserDelayMs, gifCompositingProblem, imageTiming } from "./image-timing.ts";
 import {
@@ -64,6 +65,15 @@ import {
   type ShowinfoFrame,
   type VideoStream,
 } from "./video-frames.ts";
+import {
+  DEFAULT_OVERVIEW_FRAMES,
+  OVERVIEW_EDGE,
+  fitVideoEdge,
+  overviewFrames,
+  pickAudioStream,
+  readWhisperTranscript,
+  type VideoOverviewOptions,
+} from "./video-overview.ts";
 
 /** Frame files are named `NNNN-…`: past 9999 a glob no longer sorts them in order. */
 export const MAX_SCAN_FRAMES = 9999;
@@ -366,6 +376,8 @@ export interface ScanVideoOptions extends DecoderPaths {
   /** Where frames and `frames.json` go; default `<recording>.frames/` beside it (`rec.mp4.frames/`). */
   out?: string;
   selection?: SelectionRequest;
+  /** Keep a bounded set of small previews over the whole recording. */
+  overview?: VideoOverviewOptions;
   /** The width the video plays at, in CSS px; default its own width (one frame pixel per CSS px). */
   displayWidth?: number;
   maxFrames?: number;
@@ -613,7 +625,7 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
     throw new UsageError(`${shown} is a directory: to read frames another decoder wrote, give --pts or --fps`);
   }
   // Where the frames go is checked before anything is decoded: a file there is a typo, not a decode.
-  const outDir = resolve(options.out ?? defaultFramesDir(file));
+  const outDir = resolve(options.out ?? (options.overview ? `${file}.overview` : defaultFramesDir(file)));
   for (let dir = outDir; ; dir = dirname(dir)) {
     if (existsSync(dir)) {
       if (!statSync(dir).isDirectory()) {
@@ -623,7 +635,7 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
     }
     if (dirname(dir) === dir) break;
   }
-  const maxFrames = options.maxFrames ?? DEFAULT_MAX_FRAMES;
+  const maxFrames = options.maxFrames ?? (options.overview ? DEFAULT_OVERVIEW_FRAMES : DEFAULT_MAX_FRAMES);
   if (!(Number.isSafeInteger(maxFrames) && maxFrames >= 1 && maxFrames <= MAX_SCAN_FRAMES)) {
     throw new UsageError(`--max-frames is 1 to ${MAX_SCAN_FRAMES} (frame files are numbered in four digits)`);
   }
@@ -689,6 +701,8 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
   // A GIF / APNG plays as a browser plays it (its own delays, clamped, looped); a video as stamped.
   const image = stream.codec === "gif" || stream.codec === "apng" ? imageTiming(readFileSync(file)) : null;
   const asked: SelectionRequest = options.selection ?? { kind: "all" };
+  if (options.overview && asked.kind !== "all")
+    throw new UsageError("--overview cannot be combined with --from, --to or --at");
   // A looping image is unrolled as far as the selection reaches, so an instant past one pass is
   // the frame the loop is on then; a span with no end, a pass and a second past its start.
   const passMs = image ? image.storedMs.map(browserDelayMs).reduce((a, b) => a + b, 0) : 0;
@@ -767,18 +781,27 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
   const endMs = image ? until! : tableErrors ? framesEnd : Math.max(framesEnd, statedEnd ?? 0);
   const spanEnd = (toMs: number | undefined, fromMs: number) =>
     Math.max(fromMs, Math.min(toMs ?? Number.POSITIVE_INFINITY, endMs));
-  const request: SelectionRequest =
-    asked.kind === "span" && image && asked.toMs === undefined ? { ...asked, toMs: until! } : asked;
+  const overview = options.overview
+    ? overviewFrames(
+        rows,
+        probedFrames,
+        !image && maxFrames > 2 ? await detectVideoScenes(decoder, file, stream.index) : "",
+        maxFrames,
+      )
+    : undefined;
+  const request: SelectionRequest = overview
+    ? { kind: "at", atMs: overview.atMs }
+    : asked.kind === "span" && image && asked.toMs === undefined
+      ? { ...asked, toMs: until! }
+      : asked;
   const chosen = chooseFrames(rows, request, image ? timeline.endMs : endMs);
   const selection: VideoSelection =
-    asked.kind === "span"
-      ? {
-          kind: "span",
-          fromMs: asked.fromMs,
-          toMs: spanEnd(asked.toMs, asked.fromMs),
-          ...(asked.leadInMs !== undefined ? { leadInMs: asked.leadInMs } : {}),
-        }
-      : asked;
+    request.kind === "span" ? { ...request, toMs: spanEnd(request.toMs, request.fromMs) } : request;
+  if (overview) {
+    notes.push(
+      `overview: ${chosen.length} previews, ${OVERVIEW_EDGE}px maximum edge; sample times and scene-change candidates`,
+    );
+  }
   if (chosen.length > maxFrames) {
     throw new UsageError(
       `${shown}: ${chosen.length} frames to write, over --max-frames ${maxFrames}. ` +
@@ -827,6 +850,7 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
           color: plan,
           ...(stream.alpha ? { alpha: { background } } : {}),
           sampleAspect: sampleAspect !== undefined,
+          ...(overview ? { previewScale: fitVideoEdge(OVERVIEW_EDGE) } : {}),
           name: g.name,
         }),
         "-c:v",
@@ -913,6 +937,12 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
       );
     }
     const geometry = displayGeometry(size, options.displayWidth);
+    const transcript = options.overview?.whisper
+      ? await transcribeVideo(decoder, file, pickAudioStream(probed.stdout), work, options.overview.whisper, {
+          env: options.env ?? process.env,
+          origin: Math.min(0, (probedFrames[0]!.ticks * stream.timeBase.num) / stream.timeBase.den),
+        })
+      : undefined;
     await clearPrevious(outDir, file);
     // Each decoded file (a frame, or one of its fields) moves to its last use and is copied before.
     const position = new Map(graphs.flatMap((g) => g.decoded.map((d, k) => [d, k] as const)));
@@ -938,7 +968,7 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
       const from = workFile(f);
       if (lastUse.get(from) === n) await rename(from, join(outDir, name));
       else await copyFile(from, join(outDir, name));
-      const l = label(f.instants, f.atMs);
+      const l = overview?.scenes.has(f.atMs) ? "scene change candidate" : label(f.instants, f.atMs);
       frames.push({
         n,
         file: name,
@@ -976,6 +1006,7 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
       lossless: LOSSLESS_CODECS.has(stream.codec),
       streamFrames: rows.length,
       selection,
+      ...(transcript ? { transcript } : {}),
       color: plan.color,
       pixelFormat: stream.pixelFormat,
       ...(timeline.hidden ? { hidden: timeline.hidden } : {}),
@@ -1016,6 +1047,100 @@ export async function scanVideo(options: ScanVideoOptions): Promise<ScanVideoRes
     if (work) await rm(work, { recursive: true, force: true });
     await lock.release();
   }
+}
+
+async function detectVideoScenes(decoder: Decoder, file: string, stream: number): Promise<string> {
+  const result = await run(decoder.ffmpeg, [
+    "-hide_banner",
+    "-nostdin",
+    "-v",
+    "error",
+    "-copyts",
+    "-reinit_filter",
+    "0",
+    "-noautorotate",
+    "-i",
+    asInput(file),
+    "-map",
+    `0:${stream}`,
+    "-an",
+    "-sn",
+    "-dn",
+    "-vf",
+    `${fitVideoEdge(320)},format=rgb24,scdet=threshold=10:sc_pass=1,metadata=mode=print:key=lavfi.scd.score:file=-`,
+    "-f",
+    "null",
+    "-",
+  ]);
+  if (result.code !== 0)
+    throw new UsageError(`ffmpeg could not detect scene changes in ${file}: ${reason(result.stderr)}`);
+  return result.stdout;
+}
+
+async function transcribeVideo(
+  decoder: Decoder,
+  file: string,
+  stream: number | undefined,
+  work: string,
+  whisper: NonNullable<VideoOverviewOptions["whisper"]>,
+  clock: { origin: number; env: Record<string, string | undefined> },
+): Promise<VideoTranscript> {
+  if (stream === undefined) return { status: "no-audio" };
+  const bin = onPath("whisper-cli", clock.env);
+  if (!bin) throw new UsageError("whisper-cli not found on PATH: install whisper.cpp for --whisper-model");
+  const model = resolve(whisper.model);
+  if (!statSync(model, { throwIfNoEntry: false })?.isFile()) throw new UsageError(`no such Whisper model: ${model}`);
+  const wav = join(work, "audio.wav");
+  // WAV starts at its first sample. Read that sample's original PTS in units of 1/16000 second
+  // before rebasing, so a delayed track needs no synthesized lead-in for Whisper to process.
+  const origin = Math.round(clock.origin * 16000);
+  let firstPts: number | undefined;
+  const audio = await run(
+    decoder.ffmpeg,
+    [
+      "-hide_banner",
+      "-nostdin",
+      "-nostats",
+      "-loglevel",
+      "level+info",
+      "-copyts",
+      "-i",
+      asInput(file),
+      "-map",
+      `0:${stream}`,
+      "-af",
+      `aresample=16000:async=1,asettb=1/16000,atrim=start_pts=${origin},asetnsamples=n=16000:p=0,ashowinfo,asetpts=PTS-STARTPTS`,
+      "-ac",
+      "1",
+      "-c:a",
+      "pcm_s16le",
+      "-f",
+      "wav",
+      asInput(wav),
+    ],
+    (line) => {
+      const match = /^\[Parsed_ashowinfo_\d+ @ [^\]]+\] (?:\[info\] )?n:0\s+pts:\s*(-?\d+)/.exec(line);
+      if (match && firstPts === undefined) firstPts = Number(match[1]);
+    },
+  );
+  if (audio.code !== 0) throw new UsageError(`ffmpeg could not extract audio from ${file}: ${reason(audio.stderr)}`);
+  if (firstPts === undefined)
+    throw new UsageError(`ffmpeg reported no timed samples for audio stream ${stream} in ${file}`);
+  const output = join(work, "transcript");
+  const result = await run(bin, [
+    "-m",
+    model,
+    "-f",
+    wav,
+    "-l",
+    whisper.language ?? "auto",
+    "-oj",
+    "-of",
+    output,
+    "-np",
+  ]);
+  if (result.code !== 0) throw new UsageError(`whisper-cli failed: ${reason(result.stderr)}`);
+  return readWhisperTranscript(readFileSync(`${output}.json`, "utf8"), stream, ((firstPts - origin) * 1000) / 16000);
 }
 
 /** Codecs whose decoder flags each frame interlaced or progressive (0 is said, not left unsaid). */

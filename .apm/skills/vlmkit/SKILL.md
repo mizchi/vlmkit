@@ -1,6 +1,6 @@
 ---
 name: vlmkit
-description: 'Automatic frontend quality router. Use automatically whenever the user asks to create, edit, debug, validate, test, compare, migrate, or repair a frontend UI, HTML/CSS, screenshot implementation, responsive or interactive behavior, design consistency, colour or contrast, accessibility (including an app whose UI is not the DOM: Flutter web, Android, a native macOS app, a canvas renderer), Playwright/VRT, or a visual regression. The user does not need to mention vlmkit or choose a sub-skill. Classify the request, load the bundled workflow, run the smallest deterministic gates, fix failures, and rerun to green.'
+description: 'Automatic frontend quality router. Use automatically whenever the user asks to create, edit, debug, validate, test, compare, migrate, or repair a frontend UI, HTML/CSS, screenshot implementation, responsive or interactive behavior, design consistency, colour or contrast, accessibility (including an app whose UI is not the DOM: Flutter web, Android, a native macOS app, a canvas renderer), Playwright/VRT, or a visual regression. Also use for video analysis with representative frames, timed transcripts, or detailed motion inspection. The user does not need to mention vlmkit or choose a sub-skill. Classify the request, load the bundled workflow, run the smallest deterministic gates, fix failures, and rerun to green.'
 ---
 
 # vlmkit — Skill Router and CLI Guide
@@ -8,9 +8,9 @@ description: 'Automatic frontend quality router. Use automatically whenever the 
 ## Overview
 
 This is the single automatic entry for vlmkit's focused agent workflows and
-the reference for its Visual Regression Testing (VRT) and accessibility
-verification CLI. The user installs this skill once and describes the outcome
-they want in ordinary language.
+the reference for its Visual Regression Testing (VRT), accessibility, and video
+analysis CLI. The user installs this skill once and describes the outcome they
+want in ordinary language.
 
 Automatically verifies that changes are visually and semantically (a11y) as intended,
 running a loop to detect and repair regressions.
@@ -20,8 +20,8 @@ running a loop to detect and repair regressions.
 1. **Do not ask the user to choose or name a specialized skill.** Infer the
    workflow from their request, supplied artifacts, and files in scope.
 2. Resolve every workflow path below **relative to the directory containing
-   this `SKILL.md`**, not relative to the user's project. Read the selected
-   workflow's `SKILL.md` completely before editing or running its gates.
+   this `SKILL.md`**. Read the selected guide completely before editing or
+   running its commands.
 3. Default to `markup-assist` for ordinary frontend work when there is no
    stronger screenshot, behavior, test-generation, comparison, migration, or
    benchmark signal.
@@ -37,20 +37,22 @@ running a loop to detect and repair regressions.
 
 ## Automatic tool bootstrap
 
-### The version these workflows are written against: 0.28.0
+### The version these workflows are written against: 0.29.0
 
 Recorded here, once. The workflows do not repeat it, and
 `tests/skill-package.test.mjs` pins this line to the package's own version so the
 two cannot drift. Every workflow is reached through this file, so this is the one
 place an agent has already read before it runs a gate.
 
-Read what is installed before the first gate of a task:
+Before the first gate, check whether `@mizchi/vlmkit` is installed in the
+project. If it is, read the local binary's version. For package managers that
+do not create `node_modules/.bin`, use their project-local exec command.
 
 ```sh
-npx vlmkit --version     # vlmkit/0.28.0 <platform>-<arch> node-v<version>: only the first word is compared
+./node_modules/.bin/vlmkit --version  # vlmkit/0.29.0 <platform>-<arch> node-v<version>: only the first word is compared
 ```
 
-- **Older, or not installed** → install `@mizchi/vlmkit@0.28.0` and use that.
+- **Older, or not installed** → install `@mizchi/vlmkit@0.29.0` and use that.
   A workflow that names a verb or a flag the installed CLI does not have fails
   with "unknown option", which reads as the user's mistake rather than as a
   version skew. Recent releases add gates and probe families that older CLIs
@@ -97,6 +99,7 @@ second only when the task genuinely crosses boundaries.
 | Raw mock, retina export, or screenshot with no reference HTML | `./workflows/mock-markup/SKILL.md` | Normalize the image and recreate verified markup |
 | Target screenshot or UI Contract IR | `./workflows/auto-markup/SKILL.md` | Scaffold and converge page/component composition and decoration |
 | Responsive, scroll, interaction, or animation behavior | `./workflows/dynamic-markup/SKILL.md` | Extend static convergence with deterministic dynamic gates |
+| Analyze a video or recording | [Video analysis](./references/video-analysis.md) | Pair representative frames with timed speech and inspect selected spans at source quality |
 | Natural-language story to browser test | `./workflows/spec-to-playwright/SKILL.md` | Generate reproducible Playwright/VRT and heal drift |
 | Need markup authoring signals | `./workflows/vrt-markup-synth/SKILL.md` | Measure components, tokens, theme parity, and i18n stress |
 | Whole screen or feature; needs splitting into components first | `./workflows/markup-decompose/SKILL.md` | Decide the component split, route each phase, freeze converged parts as story baselines |

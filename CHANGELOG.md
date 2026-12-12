@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 Dates are YYYY-MM-DD.
 
+## 0.29.0 — 2026-12-12
+
+Added:
+
+- `scan video --overview` saves representative frames at regular intervals and scene changes,
+  with a configurable frame budget. Add `--whisper-model` for local speech recognition with
+  segment timestamps on the recording clock. The bundled video analysis guide covers captions,
+  silent recordings, and inspecting selected spans at source quality.
+- `check css` reports declarations Chromium rejects and checks the rendered page with Veriss.
+  It uses the natural dimensions of loaded images and evaluates potentially inert declarations
+  across responsive widths.
+- `check reset` measures the page under user-agent and reset combinations in Chromium, Firefox,
+  and WebKit and compares the renders with the Veriss model.
+- The Cloudflare Kitesurf MCP Worker exposes deterministic browser checks over Streamable HTTP,
+  including screenshots, layout, accessibility, and responsive widths. The CLI provides the
+  Playwright-based local MCP server.
+
+Fixed:
+
+- The skill checks the project-local CLI before adding the scoped `@mizchi/vlmkit` package.
+
 ## 0.28.0 — 2026-11-27
 
 Changed:

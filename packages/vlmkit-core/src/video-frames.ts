@@ -791,6 +791,8 @@ export interface FilterPlan {
   alpha?: { background: "white" | "black" };
   /** Resample non-square pixels to square (in RGB, nearest: exact, no blended colours). */
   sampleAspect: boolean;
+  /** Downscale after composing the display image and before reporting its size. */
+  previewScale?: string;
 }
 
 /**
@@ -854,6 +856,7 @@ export function filterChain(plan: FilterPlan): string {
     ...(plan.sampleAspect
       ? ["scale=w='if(gte(sar,1),iw*sar,iw)':h='if(gte(sar,1),ih,ih/sar)':flags=neighbor", "setsar=1"]
       : []),
+    plan.previewScale ?? null,
     "setparams=color_primaries=unknown:color_trc=unknown:colorspace=unknown",
     "sidedata=mode=delete:type=ICC_PROFILE",
     plan.name ? `showinfo@${plan.name}=checksum=0` : "showinfo=checksum=0",
