@@ -1750,10 +1750,11 @@ keeps the output small while decoding the recording locally. The first frame
 after a large visual change is a candidate for review. Short transitions and
 small UI motions can fall between previews. Use a full-frame span for those.
 
-```bash
-# Existing captions, where available. For auto captions, add --write-auto-subs.
-yt-dlp --no-playlist --write-subs --sub-langs 'ja,en' 'URL'
+Use existing captions when available. The
+[video analysis guide](../skills/vlmkit/references/video-analysis.md) gives examples for
+downloading authored and automatic captions.
 
+```bash
 # Local speech recognition when captions are unavailable. Requires whisper-cli on PATH
 # and a multilingual GGML model. Omit --language for language detection.
 vlmkit scan video rec.mp4 --overview --whisper-model ~/models/ggml-small.bin --language ja
