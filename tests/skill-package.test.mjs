@@ -100,6 +100,14 @@ test("the router pins the vlmkit version the workflows are written against", asy
   // telling the agent to install the previous release.
   assert.ok(skill.includes(`@mizchi/vlmkit@${version}`), `the install instruction must name ${version}`);
   assert.ok(skill.includes(`vlmkit/${version} `), `the sample --version output must show ${version}`);
+  assert.ok(skill.includes("./node_modules/.bin/vlmkit --version"), "bootstrap must check a project-local binary");
+});
+
+test("the router links the bundled video analysis guide", async () => {
+  const router = await readFile(join(skillsPackage, "SKILL.md"), "utf8");
+  assert.ok(router.includes("[Video analysis](./references/video-analysis.md)"));
+  const guide = await readFile(join(skillsPackage, "references", "video-analysis.md"), "utf8");
+  assert.match(guide, /vlmkit scan video .* --overview/);
 });
 
 test("the APM package is an exact, bounded mirror of the skills CLI package", async () => {

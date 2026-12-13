@@ -128,6 +128,17 @@ export type VideoSelection =
   /** The frame on screen at each instant (the last one that began at or before it). */
   | { kind: "at"; atMs: number[] };
 
+export type VideoTranscript =
+  | { status: "no-audio" }
+  | {
+      status: "transcribed";
+      engine: "whisper.cpp";
+      stream: number;
+      language: string;
+      /** Speech segments estimated by Whisper, on the same clock as the frames. */
+      segments: { startMs: number; endMs: number; text: string }[];
+    };
+
 export interface FramesVideo {
   /** The recording, as given. */
   file: string;
@@ -157,6 +168,7 @@ export interface FramesVideo {
   /** A GIF / APNG's looping: how many times it plays (`null` forever), one pass, and how many passes are written. */
   loop?: { plays: number | null; passFrames: number; passMs: number; passes: number };
   selection: VideoSelection;
+  transcript?: VideoTranscript;
   /**
    * The conversion to 8-bit sRGB the frames were written with: the YUV matrix (swscale's name,
    * `rgb` for frames stored as RGB, `gray` for a YUV codec's luma-only frames) and range, the
@@ -510,6 +522,35 @@ function checkVideo(video: unknown): void {
     (!Array.isArray(selection.atMs) || !selection.atMs.every((t) => finite(t) && t >= 0))
   ) {
     refuse("source.video.selection.atMs", "must be an array of finite numbers >= 0");
+  }
+  if (video.transcript !== undefined) {
+    const transcript = video.transcript;
+    if (!isObject(transcript)) refuse("source.video.transcript", "must be an object");
+    oneOf("source.video.transcript.status", transcript.status, ["no-audio", "transcribed"]);
+    if (transcript.status === "transcribed") {
+      if (
+        transcript.engine !== "whisper.cpp" ||
+        !Number.isSafeInteger(transcript.stream) ||
+        (transcript.stream as number) < 0 ||
+        typeof transcript.language !== "string" ||
+        transcript.language === "" ||
+        !Array.isArray(transcript.segments) ||
+        !transcript.segments.every(
+          (s) =>
+            isObject(s) &&
+            finite(s.startMs) &&
+            s.startMs >= 0 &&
+            finite(s.endMs) &&
+            s.endMs >= s.startMs &&
+            typeof s.text === "string",
+        )
+      ) {
+        refuse(
+          "source.video.transcript",
+          "must include the Whisper engine, audio stream, language and timed text segments",
+        );
+      }
+    }
   }
   if (video.color !== undefined) {
     const color = video.color;

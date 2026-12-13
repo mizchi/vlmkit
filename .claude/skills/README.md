@@ -40,7 +40,8 @@ After that, ask naturally—for example:
 
 The user does not select a skill. The agent routes these requests to
 `mock-markup` + `dynamic-markup`, `markup-assist`, and `spec-to-playwright`
-respectively.
+respectively. For recordings, the router opens the [video analysis guide](../../skills/vlmkit/references/video-analysis.md)
+to collect representative frames, timed speech, and source-quality detail.
 
 All three installers expose only the `vlmkit` entry. The specialists below are
 bundled internal workflow resources, so they do not clutter the user's skill

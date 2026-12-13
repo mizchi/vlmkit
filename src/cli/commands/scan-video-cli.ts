@@ -20,6 +20,7 @@ import {
   importFrames,
   MAX_SCAN_FRAMES,
   scanVideo,
+  type ScanVideoOptions,
   type ScanVideoResult,
 } from "@mizchi/vlmkit-core/video-decode.ts";
 import { COLOR_MATRICES, type SelectionRequest } from "@mizchi/vlmkit-core/video-frames.ts";
@@ -31,6 +32,7 @@ function usage(): string {
     "  vlmkit scan video <recording> [--out dir] [--from t] [--to t] [--at list] [--display-width px]",
     "                    [--max-frames n] [--stream index] [--color-matrix m] [--color-range r] [--background c]",
     "                    [--ffmpeg path] [--ffprobe path] [--json]",
+    "  vlmkit scan video <recording> --overview [--max-frames n] [--whisper-model path [--language code]] [--json]",
     "  vlmkit scan video <frames-dir> (--pts file | --fps rate) [--every-frame] [--lossless] [--loop plays|forever]",
     "                    [--display-width px] [--json]",
     "",
@@ -44,6 +46,10 @@ function usage(): string {
     "  --from <t>, --to <t>   Only the frames on screen during that span (1.5s, 1500, 00:01.500); no",
     "                         --to is to the end (a looping GIF / APNG: a pass and a second past --from)",
     "  --at <list>            Only the frame on screen at each instant (0,250,1s or 0..2s/100ms)",
+    "  --overview             Save up to 24 previews (640px max edge) at regular times and scene changes",
+    "                         to <recording>.overview/; --max-frames sets the preview budget",
+    "  --whisper-model <path>  With --overview: run local whisper-cli and include timed speech in frames.json",
+    "  --language <code>       Whisper language (ja, en, auto; default auto)",
     "  --display-width <px>   The width the video plays at, in CSS px: check flash measures its field",
     "                         and area limit in CSS px (default: one frame pixel per CSS px)",
     `  --max-frames <n>       Refuse more than n frames (default ${DEFAULT_MAX_FRAMES}, at most ${MAX_SCAN_FRAMES})`,
@@ -79,6 +85,7 @@ function usage(): string {
     "  vlmkit scan video rec.mp4 && vlmkit check flash rec.mp4.frames/frames.json",
     "  vlmkit scan video rec.mp4 --from 10s --to 20s --display-width 1280",
     "  vlmkit scan video rec.webm --at 0..3s/250ms --out keyframes && vlmkit snapshot strip --manifest keyframes/frames.json",
+    "  vlmkit scan video rec.mp4 --overview --whisper-model ~/models/ggml-small.bin --language ja",
   ].join("\n");
 }
 
@@ -89,6 +96,7 @@ export interface ScanVideoArgs {
   background?: "white" | "black";
   out?: string;
   selection: SelectionRequest;
+  overview?: ScanVideoOptions["overview"];
   displayWidth?: number;
   maxFrames?: number;
   stream?: number;
@@ -129,6 +137,9 @@ export function parseArgs(argv: string[]): ScanVideoArgs {
   let from: number | undefined;
   let to: number | undefined;
   let at: number[] | undefined;
+  let overview = false;
+  let whisperModel: string | undefined;
+  let language: string | undefined;
   let lossless = false;
   let everyFrame = false;
   let json = false;
@@ -147,6 +158,15 @@ export function parseArgs(argv: string[]): ScanVideoArgs {
         break;
       case "--at":
         at = parseInstants(value(argv, ++i, arg, "a list of instants"), arg, { max: MAX_SCAN_FRAMES });
+        break;
+      case "--overview":
+        overview = true;
+        break;
+      case "--whisper-model":
+        whisperModel = value(argv, ++i, arg, "a GGML model path");
+        break;
+      case "--language":
+        language = value(argv, ++i, arg, "a Whisper language code, e.g. ja or auto");
         break;
       case "--display-width":
         out.displayWidth = whole(argv[++i], arg, 1);
@@ -237,6 +257,14 @@ export function parseArgs(argv: string[]): ScanVideoArgs {
         ? { kind: "span", fromMs: from ?? 0, ...(to !== undefined ? { toMs: to } : {}) }
         : { kind: "all" };
   const isDir = existsSync(source) && statSync(source).isDirectory();
+  if (overview && (isDir || selection.kind !== "all")) {
+    throw new UsageError("--overview takes a whole recording without --from, --to or --at");
+  }
+  if (whisperModel !== undefined && !overview) throw new UsageError("--whisper-model requires --overview");
+  if (language !== undefined && whisperModel === undefined) throw new UsageError("--language requires --whisper-model");
+  if (overview) {
+    out.overview = whisperModel === undefined ? {} : { whisper: { model: whisperModel, language } };
+  }
   const imported = out.pts !== undefined || out.fps !== undefined;
   if (imported && !isDir) {
     throw new UsageError("--pts and --fps go with a directory of frames another decoder wrote, not a recording");
@@ -311,6 +339,7 @@ async function main(): Promise<void> {
     result = await scanVideo({
       file: args.source,
       selection: args.selection,
+      ...(args.overview !== undefined ? { overview: args.overview } : {}),
       ...(args.out !== undefined ? { out: args.out } : {}),
       ...(args.displayWidth !== undefined ? { displayWidth: args.displayWidth } : {}),
       ...(args.maxFrames !== undefined ? { maxFrames: args.maxFrames } : {}),
@@ -369,11 +398,18 @@ async function main(): Promise<void> {
   }
   if (v.rotation) console.log(`  ${DIM}turned ${v.rotation}° upright, as the stream's display matrix says${RESET}`);
   if (v.sampleAspect) console.log(`  ${DIM}pixels ${v.sampleAspect}, resampled to square${RESET}`);
+  if (v.transcript) {
+    console.log(
+      v.transcript.status === "no-audio"
+        ? "  Transcript: no audio stream"
+        : `  Transcript: ${v.transcript.segments.length} segments (${v.transcript.language}) in frames.json`,
+    );
+  }
   console.log(`  ${GREEN}${rel(manifestPath)}${RESET}`);
   console.log(
-    `  ${DIM}next: vlmkit check flash ${rel(manifestPath)} · vlmkit snapshot strip --manifest ${rel(manifestPath)}${RESET}`,
+    `  ${DIM}next: ${args.overview ? "" : `vlmkit check flash ${rel(manifestPath)} · `}vlmkit snapshot strip --manifest ${rel(manifestPath)}${RESET}`,
   );
-  if (!v.lossless) {
+  if (!args.overview && !v.lossless) {
     console.log(
       `  ${DIM}${v.decoder === "import" ? "not marked lossless (--lossless)" : `${v.codec} is lossy`}: snapshot storyboard needs --lossy to read it (a noise band; exactly, codec noise is events)${RESET}`,
     );

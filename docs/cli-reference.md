@@ -1732,6 +1732,7 @@ flash, since a block inside one is flat and nothing matches its motion).
 
 ```bash
 vlmkit scan video rec.mp4                            # every frame → rec.mp4.frames/NNNN-t<ms>.png + frames.json
+vlmkit scan video rec.mp4 --overview                 # sparse 640px previews → rec.mp4.overview/frames.json
 vlmkit scan video rec.mp4 --from 10s --to 20s        # the frames on screen during that span
 vlmkit scan video rec.webm --at 0..3s/250ms --out k  # the frame on screen at each instant
 vlmkit check flash rec.mp4 --display-width 1280      # = scan video, then check flash rec.mp4.frames/frames.json
@@ -1740,6 +1741,49 @@ vlmkit check flash anim.gif                          # a GIF / APNG timed and lo
 vlmkit snapshot strip --manifest rec.mp4.frames/frames.json --max-frames 8 --out sheet.png
 vlmkit scan video frames/ --pts frames/pts.txt --every-frame   # frames another decoder wrote, with their times (and keyframes)
 ```
+
+**Start with an overview.** `--overview` writes up to 24 PNGs with a maximum
+edge of 640px. `--max-frames` sets the budget. It reserves roughly half for
+even coverage and uses the rest for strong FFmpeg `scdet` candidates, at most
+one per time bucket. GIF and APNG use time samples on their first pass. This
+keeps the output small while decoding the recording locally. The first frame
+after a large visual change is a candidate for review. Short transitions and
+small UI motions can fall between previews. Use a full-frame span for those.
+
+Use existing captions when available. The
+[video analysis guide](../skills/vlmkit/references/video-analysis.md) gives examples for
+downloading authored and automatic captions.
+
+```bash
+# Local speech recognition when captions are unavailable. Requires whisper-cli on PATH
+# and a multilingual GGML model. Omit --language for language detection.
+vlmkit scan video rec.mp4 --overview --whisper-model ~/models/ggml-small.bin --language ja
+vlmkit snapshot strip --manifest rec.mp4.overview/frames.json --columns 4 --out overview.png
+jq '.source.video.transcript' rec.mp4.overview/frames.json
+
+# Re-open a span at the source resolution and frame rate, with a little time around it.
+vlmkit scan video rec.mp4 --from 11.9s --to 13.1s --out detail
+# --track uses the box of the target in the last saved frame.
+vlmkit inspect motion detail/frames.json --start 12000 --end 13000 --track 400,250,80,80
+# Or use Jev to locate a target described in words (requires TYPESAFEAI_API_KEY).
+vlmkit inspect motion detail/frames.json --start 12000 --end 13000 --jev --target 'the sliding notification'
+```
+
+Whisper transcribes the default audio track, or the first audio track when
+there is no default. `source.video.transcript.segments` gives estimated
+`startMs`, `endMs` and `text` on the same clock as the frame timestamps. A
+silent recording with no audio track reports `status: "no-audio"`. Both the
+overview and Whisper use local tools. See [yt-dlp subtitle options](https://github.com/yt-dlp/yt-dlp#subtitle-options)
+and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for installation.
+
+For a semantic summary, supply the preview sheet and timed transcript to a
+small vision model. For questions that need more context, submit a short clip
+to a video-capable model through [OpenRouter's video input](https://openrouter.ai/docs/guides/overview/multimodal/videos).
+For example, `ffmpeg -ss 12 -i rec.mp4 -t 1 -c:v libx264 -c:a aac clip.mp4`
+creates a clip with a 12-second offset from the original.
+[Gemini's direct API](https://ai.google.dev/gemini-api/docs/video-understanding)
+also exposes clipping, frame-rate sampling and media resolution controls.
+Keep timing and easing measurements on the original frames with `inspect motion`.
 
 vlmkit ships, depends on and downloads **no video decoder**: the ffmpeg builds on
 npm are GPL and pull an 80 MB binary, and Playwright's private one decodes VP8 and
