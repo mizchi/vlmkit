@@ -2208,7 +2208,7 @@ and `vitest` to the copies Vite+ bundles; bump them together with `vite-plus`: t
 `npm view vite-plus@<version> dependencies.vite`, the `vitest` pin is `pnpm exec vp toolchain vitest`
 after the install. Things to know before changing it:
 
-- **The toolchain is mise + Vite+, not Nix** (since 2026-11-27). `mise.toml` pins node 24, pnpm 10,
+- **The toolchain uses mise and Vite+.** `mise.toml` pins node 24, pnpm 12,
   pkspec, pkfire (`pkf`), pkl, apm and ast-grep; `mise install` gives all of them. There is no
   `.envrc` / direnv: mise's `[env]` loads `.env.local` (the API keys). CI gets Node.js and
   pnpm from `voidzero-dev/setup-vp` (pinned by SHA; `node-version: 24`, pnpm from `packageManager`),
@@ -2232,10 +2232,10 @@ after the install. Things to know before changing it:
   `vp pack --filter .` (the three configs whose cwd is the root), and each package's own `build`
   is `vp pack --filter @mizchi/<name>`. `vp pack` has no `--config`, so all twelve builds live in
   that one `pack` list.
-- **pnpm stays 10.** `vp migrate` pins pnpm 12 through `devEngines`, even with
-  `VP_PACKAGE_MANAGER=pnpm@10…` set. It also runs Oxfmt over every file it rewrites, which turned an
-  import rename into 24,568 changed lines. The migration was redone by hand for that reason. Never
-  run `vp migrate` on this repository to "update" Vite+: bump the versions instead.
+- **Keep the exact pnpm 12 version in `package.json#packageManager` and `mise.toml` in sync.**
+  Run `pnpm install --frozen-lockfile` to verify the lockfile. The packed workspace smoke test
+  writes overrides to the consumer's `pnpm-workspace.yaml` so transitive imports use the same
+  local tarballs. Update Vite+ by hand. `vp migrate` reformats every file it rewrites.
 - **Formatting is enforced: run `pnpm fmt` before committing.** The `format` workflow runs `pnpm fmt:check`
   (`vp fmt --check`) on every PR and fails on any file Oxfmt would change. The scope is TS/JS only.
   `fmt.ignorePatterns` in vite.config.ts leaves out Markdown, JSON, HTML, CSS, YAML, the browser

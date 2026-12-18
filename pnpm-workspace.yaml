@@ -7,3 +7,12 @@ overrides:
   "@mizchi/vlmkit-mcp>vite": 8.4.1
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
+
+# Keep using the platform packages and leave the repository's skill directories alone.
+permissions:
+  esbuild:
+    build: false
+  workerd:
+    build: false
+  "@mizchi/mutator":
+    skills: false

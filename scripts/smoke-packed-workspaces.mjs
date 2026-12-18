@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const { packageManager } = JSON.parse(await readFile(join(repoRoot, "package.json"), "utf8"));
 const packageDirectories = [
   "vlmkit-judge",
   "vlmkit-core",
@@ -112,13 +113,15 @@ async function main() {
           name: "vlmkit-packed-workspaces-consumer",
           private: true,
           type: "module",
+          packageManager,
           dependencies: { "@playwright/test": "1.61.0", ...localReferences },
-          pnpm: { overrides: localReferences },
         },
         null,
         2,
       )}\n`,
     );
+    // Route transitive imports to the same tarballs even when this version is on npm.
+    await writeFile(join(consumerDir, "pnpm-workspace.yaml"), `overrides: ${JSON.stringify(localReferences)}\n`);
     await writeFile(
       join(consumerDir, "smoke.mjs"),
       `
