@@ -43,6 +43,7 @@
       "types": "./dist/plugin/browser.d.mts",
       "import": "./dist/plugin/browser.mjs"
     },
+    "./internal/*": null,
     "./*.ts": {
       "types": "./dist/*.d.mts",
       "import": "./dist/*.mjs"

@@ -50,6 +50,7 @@
       "types": "./dist/rules.d.mts",
       "import": "./dist/rules.mjs"
     },
+    "./internal/*": null,
     "./*.ts": {
       "types": "./dist/*.d.mts",
       "import": "./dist/*.mjs"

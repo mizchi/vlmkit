@@ -36,6 +36,7 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
+    "./internal/*": null,
     "./*.ts": {
       "types": "./dist/*.d.mts",
       "import": "./dist/*.mjs"

@@ -42,6 +42,7 @@
       "types": "./dist/cli.d.mts",
       "import": "./dist/cli.mjs"
     },
+    "./internal/*": null,
     "./*.ts": {
       "types": "./dist/*.d.mts",
       "import": "./dist/*.mjs"

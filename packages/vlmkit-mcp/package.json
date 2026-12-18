@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./internal/*": null,
     "./*.ts": "./src/*.ts"
   },
   "scripts": {

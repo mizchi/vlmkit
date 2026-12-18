@@ -212,6 +212,21 @@ describe("package manifest for publishable CLI", () => {
     }
   });
 
+  it("resolves deep imports while keeping internal modules private", async () => {
+    for (const { pkg } of await readWorkspacePackageManifests()) {
+      const name = pkg.name as string;
+      const exports = pkg.exports as Record<string, unknown>;
+      if (!exports["./*.ts"]) continue;
+      assert.equal(exports["./internal/*"], null, name);
+      assert.equal(import.meta.resolve(`${name}/index.ts`), import.meta.resolve(name));
+      assert.throws(
+        () => import.meta.resolve(`${name}/internal/probe.ts`),
+        { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" },
+        name,
+      );
+    }
+  });
+
   it("publishes runnable JavaScript for every public workspace package", async () => {
     const manifests = await readWorkspacePackageManifests();
 
@@ -238,6 +253,7 @@ describe("package manifest for publishable CLI", () => {
       assert.ok(exports, `${name} should declare exports`);
 
       for (const [subpath, target] of Object.entries(exports!)) {
+        if (subpath === "./internal/*" && target === null) continue;
         assert.equal(typeof target, "object", `${name} ${subpath} should use conditional exports`);
         const conditions = target as Record<string, string>;
         assert.match(conditions.types ?? "", /^\.\/dist\/.*\.d\.mts$/, `${name} ${subpath} should export declarations`);
