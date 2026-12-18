@@ -9,13 +9,23 @@ import {
   measureTextContrast,
   parseColor,
   relativeLuminance,
+  srgbChannelToLinear,
   textContrastFloor,
+  toHex,
 } from "./color.ts";
 
 const close = (actual: number, expected: number, digits = 2) =>
   assert.equal(Number(actual.toFixed(digits)), expected, `${actual} ≈ ${expected}`);
 
 describe("parseColor", () => {
+  it("distinguishes transparent paint from missing or incomplete colour data", () => {
+    assert.deepEqual(parseColor(" transparent "), [0, 0, 0, 0]);
+    assert.deepEqual(parseColor(" #AbC "), [170, 187, 204, 1]);
+    for (const input of [null, undefined, "prefix#abc", "rgb(12 34)", "rgb(1, 2, invalid)"]) {
+      assert.equal(parseColor(input), null);
+    }
+  });
+
   it("reads the rgb()/rgba() forms a browser serialises, in every separator style", () => {
     assert.deepEqual(parseColor("rgb(1, 2, 3)"), [1, 2, 3, 1]);
     assert.deepEqual(parseColor("rgba(1, 2, 3, 0.5)"), [1, 2, 3, 0.5]);
@@ -36,6 +46,11 @@ describe("parseColor", () => {
   });
 });
 
+it("toHex clamps, rounds and zero-pads the three colour channels, dropping alpha", () => {
+  assert.equal(toHex([-1, 9.6, 300, 0.4]), "#000aff");
+  assert.equal(toHex([4.4, 15.5, 255]), "#0410ff");
+});
+
 describe("contrastRatio", () => {
   it("matches WCAG's own reference values", () => {
     close(contrastRatio([0, 0, 0], [255, 255, 255]), 21);
@@ -44,8 +59,13 @@ describe("contrastRatio", () => {
     close(contrastRatio([0x77, 0x77, 0x77], [255, 255, 255]), 4.48);
   });
 
-  it("does not depend on argument order", () => {
-    assert.equal(contrastRatio([10, 20, 30], [200, 210, 220]), contrastRatio([200, 210, 220], [10, 20, 30]));
+  it("gives the same contrast for red on blue and blue on red", () => {
+    // Pure red and blue have relative luminances of 0.2126 and 0.0722.
+    const red = [255, 0, 0] as const;
+    const blue = [0, 0, 255] as const;
+    const ratio = contrastRatio(red, blue);
+    close(ratio, 2.15);
+    assert.equal(contrastRatio(blue, red), ratio);
   });
   it("is luminanceContrast over the two relative luminances", () => {
     const a = [30, 90, 200] as const;
@@ -56,6 +76,12 @@ describe("contrastRatio", () => {
 });
 
 describe("relativeLuminance", () => {
+  it("uses the linear branch through 0.03928 and the power curve just above it", () => {
+    // Fractional channels after blending can land between the WCAG and IEC breakpoints.
+    close(srgbChannelToLinear(10.0164), 0.003040247678, 12);
+    close(srgbChannelToLinear(10.1), 0.00306492066, 12);
+  });
+
   it("gives the same answer with IEC's 0.04045 threshold as with WCAG's 0.03928, on every 8-bit channel", () => {
     // Why the copies that used IEC's threshold could be replaced exactly: the two linearisations
     // only disagree for a channel in (0.03928, 0.04045] of 255, i.e. 10.02-10.31, and no 8-bit
@@ -76,6 +102,16 @@ describe("relativeLuminance", () => {
 });
 
 describe("compositeBackground", () => {
+  it("weights all three foreground channels over a non-white background", () => {
+    assert.deepEqual(
+      compositeBackground([
+        [100, 80, 60, 0.25],
+        [20, 40, 100, 1],
+      ]),
+      [40, 50, 90],
+    );
+  });
+
   it("stops at the first opaque layer, as the page's own walk does", () => {
     assert.deepEqual(
       compositeBackground([
@@ -97,6 +133,7 @@ describe("textContrastFloor", () => {
   it("is 3 for large text and 4.5 otherwise", () => {
     assert.deepEqual(textContrastFloor(24, 400), { large: true, floor: 3 });
     assert.deepEqual(textContrastFloor(18.66, 700), { large: true, floor: 3 });
+    assert.deepEqual(textContrastFloor(18.65, 700), { large: false, floor: 4.5 });
     assert.deepEqual(textContrastFloor(18.66, 400), { large: false, floor: 4.5 });
     assert.deepEqual(textContrastFloor(13, 900), { large: false, floor: 4.5 });
   });
