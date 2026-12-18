@@ -155,7 +155,6 @@ export default defineConfig({
         "src/experiments/benchmark/benchmark.ts",
         "src/experiments/benchmark/introspect-bench.ts",
         "src/experiments/benchmark/vlm-bench.ts",
-        "src/experiments/css-challenge/css-challenge.ts",
         "src/experiments/css-challenge/css-challenge-bench.ts",
         "src/experiments/css-challenge/fix-loop.ts",
         "src/experiments/detection/detection-report.ts",

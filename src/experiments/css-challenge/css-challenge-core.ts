@@ -2,12 +2,11 @@
 /**
  * CSS Challenge core logic
  *
- * Shared foundation for css-challenge.ts and css-challenge-bench.ts
+ * Shared by the CSS benchmark and the repair loop.
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Browser, CDPSession, Page } from "playwright";
-import { chromium } from "playwright";
 import {
   applyApprovalToVrtDiff,
   filterApprovedPaintTreeChanges,
@@ -45,11 +44,7 @@ import {
   type InteractionTargetPlan,
   waitForInteractionStylesInDom,
 } from "@mizchi/vlmkit-core/computed-style-capture.ts";
-import {
-  diagnoseSandboxLaunchFailure,
-  formatPlaywrightLaunchError,
-  isPlaywrightSandboxRestrictionError,
-} from "@mizchi/vlmkit-capture/playwright-launch-error.ts";
+import { diagnoseSandboxLaunchFailure } from "@mizchi/vlmkit-capture/playwright-launch-error.ts";
 import { launchBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
 import type { A11yNode, VrtSnapshot, VrtDiff, VisualSemanticDiff, A11yDiff } from "@mizchi/vlmkit-core/types.ts";
 import { debugEnabled } from "@mizchi/vlmkit-core/project-config.ts";

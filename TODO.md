@@ -260,8 +260,7 @@ Reproduce the Tailwind blind test with different fixtures/scenarios to confirm r
 ## Backlog (prioritize after evaluation)
 
 ### 美的/デザインポリシー指標(2026-08-01 feasibility study)
-検討記録: `docs/design/design-policy-metrics.md`、計測スクリプト:
-`src/util/design-policy-probe.mjs`
+検討記録は `docs/design/design-policy-metrics.md` を参照。
 - [x] **`check design` — 推論したデザインシステムへの適合検査** —
   2026-08-02 実装: `packages/vlmkit-markup/src/style/design-policy.ts`
   (`vlmkit check design <html|url>`、22 テスト)。
