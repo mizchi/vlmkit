@@ -31,7 +31,7 @@ import {
   isGitIgnored,
   isGitRepo,
 } from "../run-ledger.ts";
-import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "../terminal-colors.ts";
+import { BOLD, CYAN, DIM, RED, RESET, YELLOW } from "../terminal-colors.ts";
 import type { AnyGateDefinition, Finding, GateContext, GateDefinition, RuleView } from "./contract.ts";
 import { gateCommandString } from "./contract.ts";
 import type { AppliedRules, FindingCounts, RuleSettings } from "./rules.ts";
@@ -489,7 +489,7 @@ export function formatGateHelp(gate: AnyGateDefinition): string {
   lines.push("");
   lines.push('Persisting: a `"gates"` entry in vlmkit.gates.json is the whole command, so any');
   lines.push("flag above belongs there and is committed with the page. Quoted values survive:");
-  lines.push(`  "gates": ["${gateCommandString(gate)} --some-flag \\"a value with spaces\\""]`);
+  lines.push('  "gates": ["check integrity \\"a page.html\\" --json"]');
   lines.push('Rule settings also have their own `"rules"` block.');
   return lines.join("\n");
 }

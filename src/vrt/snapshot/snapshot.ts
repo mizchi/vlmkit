@@ -15,17 +15,14 @@ import { DIM, RESET, GREEN, RED, YELLOW, CYAN, BOLD, hr } from "@mizchi/vlmkit-c
 import { applyMask, formatMaskProblems, MaskTally } from "@mizchi/vlmkit-core/mask.ts";
 import { appendRunLedger } from "@mizchi/vlmkit-core/run-ledger.ts";
 import { approveSnapshotsFromReport } from "./approve.ts";
-import {
-  determineSnapshotExitCode,
-  parseSnapshotCliArgs,
-  parseSnapshotConfig,
-  type SnapshotConfig,
-} from "../../cli/commands/snapshot.ts";
+import { determineSnapshotExitCode } from "../../cli/report-status.ts";
+import { parseSnapshotCliArgs, parseSnapshotConfig, type SnapshotConfig } from "../../cli/commands/snapshot.ts";
 import {
   extractSnapshotFixTasks,
   formatSnapshotFixPromptJson,
   formatSnapshotFixPromptMarkdown,
   type SnapshotReport,
+  type SnapshotReportResult,
 } from "@mizchi/vlmkit-markup/heal/fix-prompt.ts";
 import {
   buildStabilityHistory,
@@ -36,7 +33,7 @@ import {
   type StabilityReport,
 } from "./stability.ts";
 import { resolveCaptureBackend, type CaptureBackend } from "@mizchi/vlmkit-capture/capturer.ts";
-import { writeFlipbook, type FlipbookFrame } from "../compare/flipbook.ts";
+import { framesFromPaths, writeFlipbook, type FlipbookFrame } from "../compare/flipbook.ts";
 import type { VrtSnapshot } from "@mizchi/vlmkit-core/types.ts";
 
 const DEFAULT_SNAPSHOT_CONFIG_FILE = "vlmkit.config.json";
@@ -45,31 +42,71 @@ const VIEWPORTS = [
   { width: 375, height: 812, label: "mobile" },
 ];
 
-interface SnapshotResult {
-  url: string;
-  label: string;
-  viewport: string;
-  screenshotPath: string;
-  baselinePath?: string;
-  diffRatio?: number;
+interface SnapshotResult extends SnapshotReportResult {
   isNew: boolean;
-  globalShift?: number;
-  compensatedDiffRatio?: number;
-  shiftOnly?: boolean;
 }
 
-function formatSnapshotUsage(): string {
+function formatSnapshotUsage(operation?: string): string {
+  const files = "  --output <dir>   --config <file>   --label <name>";
+  const capture = [files, "  --mask <selectors>   --threshold <number>   --backend local|cloudflare"];
+  switch (operation) {
+    case "flipbook":
+      return [
+        "Usage: vlmkit snapshot flipbook <frame1.png> [frame2.png ...] [--out flipbook.html]",
+        "  --title <text>   --label <name> (one per frame)   --delay <ms>   --no-loop   --no-autoplay",
+        "",
+        "With no frames, read snapshot-report.json and write flipbooks for changed entries:",
+        "  vlmkit snapshot flipbook [--output <snapshot-dir>] [--label <name>] [--delay <ms>]",
+        "  --config <file>   --flipbook-out <dir> (default: flipbooks/ under the snapshot directory)",
+      ].join("\n");
+    case "approve":
+      return [
+        "Usage: vlmkit snapshot approve [options]",
+        "Replace baselines for all entries in the report, or restrict approval by label.",
+        files,
+      ].join("\n");
+    case "fix-prompt":
+      return [
+        "Usage: vlmkit snapshot fix-prompt [options]",
+        files,
+        "  --format markdown|json   --limit <count>   --min-diff <ratio>   --out <path>",
+      ].join("\n");
+    case "stability":
+      return [
+        "Usage: vlmkit snapshot stability <html-or-url>... [options]",
+        ...capture,
+        "  --iterations <count>   --fp-threshold <ratio>   --fail-above-rate <ratio>   --flipbook",
+      ].join("\n");
+    case "stability-history":
+      return "Usage: vlmkit snapshot stability-history <stability-report.json>... [--out <path>]";
+  }
+
   return [
-    "Usage:",
-    "  vlmkit snapshot <url1> [url2] ... [--output dir] [--label name] [--threshold 0.1] [--fail-on-diff] [--fail-on-new-baseline] [--max-diff-ratio n] [--backend local|cloudflare] [--config vlmkit.config.json]",
-    "  vlmkit snapshot approve [--output dir] [--label name] [--config vlmkit.config.json]",
-    "  vlmkit snapshot fix-prompt [--output dir] [--label name] [--format markdown|json] [--limit n] [--min-diff 0.01] [--out path] [--config vlmkit.config.json]",
-    "  vlmkit snapshot stability <url1> [url2]... [--iterations 3] [--output dir] [--threshold 0.1] [--fp-threshold 0] [--fail-above-rate 0.05] [--config vlmkit.config.json]",
-    "  vlmkit snapshot stability-history <stability-report.json>... [--out path]",
+    "Usage: vlmkit snapshot <html-or-url>... [options]",
+    "Save a baseline on the first run and compare later runs. Omit inputs to use configured routes.",
+    "",
+    "Capture:",
+    ...capture,
+    "",
+    "CI (changes are reported without failing by default):",
+    "  --fail-on-diff           Fail on any difference",
+    "  --max-diff-ratio <n>     Allow up to n per viewport instead of --fail-on-diff",
+    "  --fail-on-new-baseline   Fail after writing a new baseline",
+    "",
+    "Related commands (append --help for options):",
+    "  vlmkit snapshot approve            Replace reviewed baselines",
+    "  vlmkit snapshot fix-prompt         Prepare a repair prompt",
+    "  vlmkit snapshot stability          Measure noise across repeated captures",
+    "  vlmkit snapshot stability-history  Compare stability reports",
+    "  vlmkit snapshot flipbook           Play PNGs or review snapshot differences",
+    "  vlmkit snapshot strip              Combine frames into one image",
+    "  vlmkit snapshot storyboard         Summarize states and events across frames",
+    "  vlmkit snapshot record-har         Record network responses for replay",
+    "  vlmkit snapshot report             Summarize a snapshot report",
   ].join("\n");
 }
 
-function findSnapshotConfigPath(cliArgs: string[], cwd: string): string | undefined {
+function findSnapshotConfigPath(cliArgs: readonly string[], cwd: string): string | undefined {
   for (let i = 0; i < cliArgs.length; i++) {
     if (cliArgs[i] === "--config") {
       const value = cliArgs[i + 1];
@@ -85,7 +122,7 @@ function findSnapshotConfigPath(cliArgs: string[], cwd: string): string | undefi
 }
 
 async function loadSnapshotConfigForCli(
-  cliArgs: string[],
+  cliArgs: readonly string[],
   cwd: string,
 ): Promise<{
   config: SnapshotConfig;
@@ -135,24 +172,25 @@ async function approve(options: { outputDir: string; labels: string[]; configPat
   console.log();
 }
 
-async function runFixPrompt(options: {
-  outputDir: string;
-  labels: string[];
-  fixPrompt: { format: "markdown" | "json"; limit?: number; minDiffRatio: number; outPath?: string };
-  configPath?: string;
-}) {
-  const reportPath = join(options.outputDir, "snapshot-report.json");
-  let raw: string;
+async function readSnapshotReport(outputDir: string): Promise<SnapshotReport> {
+  const reportPath = join(outputDir, "snapshot-report.json");
   try {
-    raw = await readFile(reportPath, "utf-8");
+    return JSON.parse(await readFile(reportPath, "utf-8")) as SnapshotReport;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(`No snapshot report found at ${reportPath}. Run \`vlmkit snapshot <url...>\` first.`);
     }
     throw error;
   }
+}
 
-  const report = JSON.parse(raw) as SnapshotReport;
+async function runFixPrompt(options: {
+  outputDir: string;
+  labels: string[];
+  fixPrompt: { format: "markdown" | "json"; limit?: number; minDiffRatio: number; outPath?: string };
+  configPath?: string;
+}) {
+  const report = await readSnapshotReport(options.outputDir);
   const tasks = extractSnapshotFixTasks(report, {
     labels: options.labels,
     minDiffRatio: options.fixPrompt.minDiffRatio,
@@ -197,7 +235,6 @@ async function runStability(options: {
   configPath?: string;
   backend: CaptureBackend;
   flipbook?: boolean;
-  flipbookDelayMs?: number;
 }) {
   if (options.urls.length === 0) {
     throw new Error(
@@ -331,8 +368,6 @@ async function runStability(options: {
   if (options.flipbook) {
     const flipDir = join(options.outputDir, "flipbooks");
     await mkdir(flipDir, { recursive: true });
-    const delayMs = options.flipbookDelayMs ?? 700;
-    const generated: string[] = [];
     // Group iterations by (label, viewport). iteration 0 → baseline.png.
     const groups = new Map<string, FlipbookFrame[]>();
     for (const r of iterations) {
@@ -359,13 +394,9 @@ async function runStability(options: {
       const outPath = join(flipDir, `${safe}.html`);
       await writeFlipbook(outPath, frames, {
         title: `${label} / ${viewport} (${options.iterations} iterations)`,
-        delayMs,
-        autoplay: true,
-        loop: true,
       });
-      generated.push(outPath);
     }
-    console.log(`  ${DIM}Flipbooks: ${generated.length} written to ${flipDir}${RESET}`);
+    console.log(`  ${DIM}Flipbooks: ${groups.size} written to ${flipDir}${RESET}`);
   }
   console.log();
 
@@ -416,57 +447,24 @@ async function runDiffFlipbook(options: {
   flipbookOutDir?: string;
   configPath?: string;
 }) {
-  const reportPath = join(options.outputDir, "snapshot-report.json");
-  let raw: string;
-  try {
-    raw = await readFile(reportPath, "utf-8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(`No snapshot report found at ${reportPath}. Run \`vlmkit snapshot <url...>\` first.`);
-    }
-    throw error;
-  }
-
-  const report = JSON.parse(raw) as {
-    results: Array<{
-      label: string;
-      viewport: string;
-      screenshotPath: string;
-      baselinePath?: string;
-      diffRatio?: number;
-      isNew?: boolean;
-    }>;
-  };
-
-  const filter = options.labels.length > 0 ? new Set(options.labels) : undefined;
-  const baseOut = resolve(options.flipbookOutDir ?? join(options.outputDir, "flipbooks"));
+  const report = await readSnapshotReport(options.outputDir);
+  const tasks = extractSnapshotFixTasks(report, { labels: options.labels, outputDir: options.outputDir });
+  const baseOut = options.flipbookOutDir ?? join(options.outputDir, "flipbooks");
   await mkdir(baseOut, { recursive: true });
 
   const generated: string[] = [];
-  for (const entry of report.results) {
-    if (entry.isNew) continue;
-    if ((entry.diffRatio ?? 0) === 0) continue;
-    if (filter && !filter.has(entry.label)) continue;
-
-    const baselinePath = entry.baselinePath ?? entry.screenshotPath.replace(/-current\.png$/, "-baseline.png");
-    const currentPath = entry.screenshotPath;
-    const safeName = `${entry.label}-${entry.viewport}`.replace(/[/\\:]/g, "_");
-    const heatmapPath = join(options.outputDir, `${safeName}_heatmap.png`);
-
+  for (const { label, viewport, paths, diffRatio } of tasks) {
     const frames: FlipbookFrame[] = [
-      { path: baselinePath, label: "baseline", sublabel: "saved baseline" },
-      { path: currentPath, label: "current", sublabel: `${((entry.diffRatio ?? 0) * 100).toFixed(2)}% diff` },
+      { path: paths.baseline, label: "baseline", sublabel: "saved baseline" },
+      { path: paths.current, label: "current", sublabel: `${(diffRatio * 100).toFixed(2)}% diff` },
     ];
-    if (existsSync(heatmapPath)) {
-      frames.push({ path: heatmapPath, label: "heatmap", sublabel: "pixel diff overlay" });
+    if (paths.heatmap) {
+      frames.push({ path: paths.heatmap, label: "heatmap", sublabel: "pixel diff overlay" });
     }
-
-    const outPath = join(baseOut, `${safeName}.html`);
-    await writeFlipbook(outPath, frames, {
-      title: `${entry.label} / ${entry.viewport}`,
+    const safeName = `${label}-${viewport}`.replace(/[/\\:]/g, "_");
+    const { outPath } = await writeFlipbook(join(baseOut, `${safeName}.html`), frames, {
+      title: `${label} / ${viewport}`,
       delayMs: options.delayMs,
-      autoplay: true,
-      loop: true,
     });
     generated.push(outPath);
   }
@@ -502,20 +500,37 @@ async function runDiffFlipbook(options: {
  *      without corrupting whatever runs alongside.
  */
 export async function runSnapshotCli(cliArgs: readonly string[], options: { cwd?: string } = {}): Promise<number> {
-  if (cliArgs.length === 0 || cliArgs.includes("--help") || cliArgs.includes("-h") || cliArgs.includes("help")) {
-    console.log(formatSnapshotUsage());
+  if (cliArgs.length === 0 || cliArgs.includes("--help") || cliArgs.includes("-h") || cliArgs[0] === "help") {
+    console.log(formatSnapshotUsage(cliArgs[0]));
     return cliArgs.length === 0 ? 1 : 0;
   }
 
   const cwd = options.cwd ?? process.cwd();
-  const { config, configPath } = await loadSnapshotConfigForCli([...cliArgs], cwd);
-  const parsed = parseSnapshotCliArgs([...cliArgs], config, cwd);
-  // Against `cwd`, not the process's. The parser already resolves its DEFAULT
-  // against cwd (`${cwd}/test-results/snapshots`) while an explicit `--output`
-  // arrives as written, so a bare `resolve()` honoured the cwd for one and ignored
-  // it for the other. Invisible while cwd was always `process.cwd()`; a real
-  // inconsistency the moment it became a parameter, and `resolve` is a no-op on the
-  // absolute default either way.
+  // Frame sequences do not require a project or a valid capture configuration.
+  const standalone = cliArgs[0] === "flipbook" ? parseSnapshotCliArgs(cliArgs, {}, cwd) : undefined;
+  const { config, configPath } =
+    standalone?.flipbook?.kind === "frames"
+      ? { config: {}, configPath: undefined }
+      : await loadSnapshotConfigForCli(cliArgs, cwd);
+  const parsed = standalone && !configPath ? standalone : parseSnapshotCliArgs(cliArgs, config, cwd);
+
+  if (parsed.flipbook?.kind === "frames") {
+    const { paths, out, title, delayMs, autoplay, loop } = parsed.flipbook;
+    const frames = framesFromPaths(
+      paths.map((p) => resolve(cwd, p)),
+      parsed.labels,
+    );
+    for (const [i, frame] of frames.entries()) {
+      if (!existsSync(frame.path)) throw new Error(`Frame not found: ${paths[i]}`);
+    }
+    const result = await writeFlipbook(resolve(cwd, out), frames, { title, delayMs, autoplay, loop });
+    console.log(`${BOLD}${CYAN}Flipbook${RESET}`);
+    console.log(`  ${DIM}Frames: ${result.frameCount}${RESET}`);
+    console.log(`  ${DIM}Size: ${(result.bytes / 1024).toFixed(1)} KB${RESET}`);
+    console.log(`  ${GREEN}${result.outPath}${RESET}`);
+    return 0;
+  }
+
   const outputDir = resolve(cwd, parsed.outputDir);
 
   if (parsed.mode === "approve") {
@@ -533,12 +548,12 @@ export async function runSnapshotCli(cliArgs: readonly string[], options: { cwd?
     return 0;
   }
 
-  if (parsed.mode === "flipbook") {
+  if (parsed.flipbook?.kind === "report") {
     await runDiffFlipbook({
       outputDir,
       labels: parsed.labels,
-      delayMs: parsed.flipbook!.delayMs,
-      flipbookOutDir: parsed.flipbook!.outDir,
+      delayMs: parsed.flipbook.delayMs,
+      flipbookOutDir: parsed.flipbook.outDir && resolve(cwd, parsed.flipbook.outDir),
       configPath,
     });
     return 0;
@@ -557,7 +572,7 @@ export async function runSnapshotCli(cliArgs: readonly string[], options: { cwd?
   });
 
   if (parsed.mode === "stability") {
-    return await runStability({
+    return runStability({
       urls: parsed.urls,
       labels: parsed.labels,
       outputDir,
@@ -570,12 +585,11 @@ export async function runSnapshotCli(cliArgs: readonly string[], options: { cwd?
       backend: captureBackend,
       flipbook: parsed.stability!.flipbook,
     });
-    return 0;
   }
 
   const urls = parsed.urls;
   if (urls.length === 0) {
-    console.log(formatSnapshotUsage());
+    console.log(formatSnapshotUsage(cliArgs[0]));
     throw new Error("No snapshot URLs provided. Pass URLs directly or configure routes in vlmkit.config.json.");
   }
   const labels = parsed.labels;

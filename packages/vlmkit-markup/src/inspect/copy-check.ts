@@ -53,7 +53,6 @@ import {
   compareTranscript,
   cropRegion,
   formatCopyWorksheet,
-  TRANSCRIBE_PROMPT,
   type TextBlock,
 } from "./copy-target.ts";
 import { withAuthState } from "@mizchi/vlmkit-core/auth-state.ts";
@@ -67,12 +66,10 @@ import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
 import { isUrlSource, sourceToUrl } from "@mizchi/vlmkit-core/page-open.ts";
 import {
   type CopyCheckReport,
-  type CopyIssue,
   type InvisibleReason,
   type StateSweep,
   type StateText,
   analyzeCopy,
-  normalizeWhitespace,
   parseCopyManifest,
 } from "@mizchi/vlmkit-judge/copy.ts";
 

@@ -2161,6 +2161,21 @@ is an OpenRouter catalogue prefix. Setting
 `VLMKIT_LLM_PROVIDER=openai` fails with `INVALID_PROVIDER`; the message now names the route, and
 `OPENAI_DEFAULT_MODEL` in `packages/vlmkit-ai/src/llm-client.ts` is the one place the id is written.
 
+## Public interfaces
+
+- **T1** applies to a task after setup. Keep everyday commands, operands and observable effects in
+  `src/cli/help.ts` and the English and Japanese quickstarts. Verify each with no extra flags.
+- **T2** covers supported options, automation, setup and recovery. Put these in Advanced and the
+  relevant command's `--help`. Before adding an option, identify two cases requiring different
+  choices. Prefer an existing input or project setting when it already expresses the choice.
+- **T3** is implementation only, with no behavior or compatibility guarantee. Put new private
+  workspace modules under `src/internal/` in their package and use relative imports within it.
+  Keep them out of barrels, public help, examples and references. Existing published imports
+  and flags need a compatibility review before removal.
+- Parse arguments, resolve paths, perform I/O and map results to exit codes at the CLI boundary.
+  Domain policy accepts data and returns typed outcomes. See `src/vrt/policy.ts`, `src/cli/report-status.ts` and
+  the [v0.29.0 interface review](../docs/reports/2026-12-18-interface-tiers.md).
+
 ## Package Layout
 
 This repository is a pnpm workspace.
@@ -2266,8 +2281,8 @@ case at 0.23.0.
 | `docs/README.md` | Index of every document under `docs/`: reference, design (landed) and history; the same test fails when a doc is not listed |
 | `docs/a11y-tree.md` | **Accessibility with no DOM**: the `vlmkit-a11y/1` contract (role / name / rect / states / actions + frame), `scan a11y`'s Flutter web and Android collectors, `check a11y tree`'s four rules, and how a collector for another platform writes the file |
 | `docs/markup-assist.md` | Context-free guide to the deterministic markup gates (CLI / MCP / skill install, task routing, done-condition recipes) |
-| `docs/cli-reference.md` | Complete command reference moved out of README (groups, examples, workflow/API/HTTP, architecture, project structure) |
-| `docs/configuration.md` | Setup detail moved out of README (install, MCP/skill, env vars, snapshot/CI config, APM skills catalog) |
+| `docs/cli-reference.md` | Advanced CLI reference, examples, workflows, HTTP and TypeScript APIs |
+| `docs/configuration.md` | Setup detail moved out of README (install, MCP/skill, env vars, snapshot/CI config, agent setup) |
 | `docs/knowledge.md` | Accumulated experiment findings (detection rates, VLM comparisons, fix patterns, etc.) |
 | `docs/api-design.md` | CLI / library API design |
 | `docs/reports/2026-08-06-gate-rule-cost-bench.md` | Measured gate/rule execution cost: where a ruleset's time goes, why per-rule cost is attributed rather than isolated, why suppression saves nothing |

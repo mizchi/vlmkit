@@ -260,8 +260,7 @@ Reproduce the Tailwind blind test with different fixtures/scenarios to confirm r
 ## Backlog (prioritize after evaluation)
 
 ### 美的/デザインポリシー指標(2026-08-01 feasibility study)
-検討記録: `docs/design/design-policy-metrics.md`、計測スクリプト:
-`src/util/design-policy-probe.mjs`
+検討記録は `docs/design/design-policy-metrics.md` を参照。
 - [x] **`check design` — 推論したデザインシステムへの適合検査** —
   2026-08-02 実装: `packages/vlmkit-markup/src/style/design-policy.ts`
   (`vlmkit check design <html|url>`、22 テスト)。
@@ -1625,6 +1624,7 @@ npm install した vlmkit には spec が同梱されず `HARNESS_ROOT` はど�
 `determineSnapshotReportEvaluationExitStatus`(566文字が同一)、`overlapArea` /
 `intersectionArea`。byte-identical な重複は「まだ分岐していない」= 将来のリスクであって
 今のバグではない。今回見つかった実害はすべて**片方だけ直った近似重複**の側にあった。
+→ 2026-12-18 に成功率・改善率の判定を `src/vrt/policy.ts` に集約した。対象が0件の場合の集計規則は各レポートに残した。
 → rect 系は 2026-08-15 に畳んだ(下の節)。**「重複ペア」ではなく5箇所5名前**だった。
 
 ### 既知の問題を対象にした修正ループ(2026-08-15)

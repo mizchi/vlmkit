@@ -5,6 +5,7 @@
  * added without a line there fails this test instead of going unmentioned.
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "vite-plus/test";
@@ -63,6 +64,32 @@ describe("docs/features.md names everything vlmkit does", () => {
       [],
     );
   });
+});
+
+it("the English and Japanese quickstarts use the same flag-free calls as root help", () => {
+  const out = execFileSync(process.execPath, ["src/cli/vlmkit.ts", "--help"], { cwd: repoRoot, encoding: "utf8" });
+  const calls = [...out.matchAll(/^  (vlmkit .+)$/gm)].map((m) => m[1].replace(/<[^>]+>/g, "INPUT"));
+  for (const file of ["README.md", "docs/ja/README.md"]) {
+    const [daily, advanced] = readFileSync(join(repoRoot, file), "utf8").split("\n## Advanced\n");
+    assert.ok(advanced, file);
+    const examples = [...daily.matchAll(/^npx (vlmkit .+)$/gm)].map((m) =>
+      m[1].replace(/https?:\/\/\S+|\S+\.(?:png|html)/g, "INPUT"),
+    );
+    assert.deepEqual(examples, calls, file);
+  }
+});
+
+it("Advanced help covers exactly the built-in top-level commands", async () => {
+  const { loadGateRegistry } = await import("../src/cli/gate-registry.ts");
+  const registry = await loadGateRegistry({ builtinsOnly: true });
+  const expected = new Set([
+    ...topLevelVerbs(),
+    ...legacyLeaves().map((s) => s.split(" ")[0]),
+    ...registry.groups().keys(),
+  ]);
+  const out = execFileSync(process.execPath, ["src/cli/vlmkit.ts", "help"], { cwd: repoRoot, encoding: "utf8" });
+  assert.match(out, /Advanced/);
+  assert.deepEqual([...out.matchAll(/^  ([a-z][a-z-]+) +/gm)].map((m) => m[1]).sort(), [...expected].sort());
 });
 
 describe("docs/README.md indexes every document", () => {

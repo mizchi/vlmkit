@@ -1,24 +1,22 @@
 # Documentation index
 
-Every document under `docs/`, by what it is for. **Reference** pages describe vlmkit as it is and
-are kept current; several are held to the CLI by tests. **Design** pages explain why something was
-built the way it was. **History** pages record plans, explorations and reviews from earlier
-versions: command names, paths and counts in them may be out of date, and they are kept because
-the reasoning still matters.
-
 ## Start here
 
+[Check a page, track visual changes, or compare screenshots](../README.md#when-to-use-what)
+with the default settings. [日本語](./ja/README.md)
+
+For a longer introduction, see [English](./introduce.md) or [日本語](./introduce.ja.md).
+
+## Advanced
+
+These guides cover supported options, automation and extensions. For the
+exact options in your installation, run `vlmkit <command> --help`.
+
 | Doc | What it is |
 |---|---|
-| [`features.md`](./features.md) | Every command, one line each, grouped by the question it answers. A test fails when a command is missing |
-| [`introduce.md`](./introduce.md) · [`introduce.ja.md`](./introduce.ja.md) | A narrative introduction for someone with no context |
-| [`markup-assist.md`](./markup-assist.md) | Which gate for which job, done-condition recipes, anti-gaming rules |
-
-## Reference
-
-| Doc | What it is |
-|---|---|
-| [`cli-reference.md`](./cli-reference.md) | Every command and flag, with examples. Its flags and verbs are checked against the CLI |
+| [`features.md`](./features.md) | Commands grouped by the question they answer |
+| [`markup-assist.md`](./markup-assist.md) | Choosing checks, interpreting results and deciding when to stop |
+| [`cli-reference.md`](./cli-reference.md) | CLI examples, HTTP endpoints and TypeScript entry points |
 | [`configuration.md`](./configuration.md) | Install, MCP and skill setup, environment variables, snapshot and CI config |
 | [`a11y-tree.md`](./a11y-tree.md) | The `vlmkit-a11y/1` contract for apps with no DOM, and how to write a collector |
 | [`authoring-gates.md`](./authoring-gates.md) | Adding a gate of your own: the contract field by field, testing, publishing |
@@ -29,6 +27,9 @@ the reasoning still matters.
 | [`SPEC.md`](./SPEC.md) | The test-spec checklist (pending and active cases) |
 
 ## Design (landed)
+
+Design notes and history below record implementation decisions. They may
+describe older versions and carry no behavior or compatibility guarantees.
 
 | Doc | What it is |
 |---|---|

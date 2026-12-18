@@ -24,11 +24,8 @@
  *   vlmkit check tokens <url> --radius-scale 0,4,8,12,16,24
  *   vlmkit check tokens <url> --config tokens.json
  */
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { type Page } from "playwright";
-import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { DIM, RESET, GREEN, RED, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { ruleTier, hiddenByRuleNote } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";
@@ -66,10 +63,6 @@ export interface DesignTokensOptions extends PageLoadOptions {
 
 export interface DesignTokensReport extends DesignTokenAnalysis {
   reportPath: string;
-}
-
-function isUrl(s: string): boolean {
-  return /^https?:\/\//.test(s);
 }
 
 export async function runDesignTokens(options: DesignTokensOptions): Promise<DesignTokensReport> {
@@ -219,16 +212,3 @@ function renderReport(r: Omit<DesignTokensReport, "reportPath">): string {
   lines.push("");
   return lines.join("\n");
 }
-
-async function loadConfig(path: string | undefined): Promise<DesignTokenConfig | undefined> {
-  if (!path) return undefined;
-  const raw = await readFile(resolve(path), "utf-8");
-  return JSON.parse(raw) as DesignTokenConfig;
-}
-
-/**
- * CLI entry removed: this module is measurement code now, not a command.
- * `check tokens` is declared in `../gates/tokens.gate.ts` and driven by the core runner
- * (`@mizchi/vlmkit-core/plugin/runner.ts`), which owns argument parsing,
- * `--json`, `--advisory`, the run ledger and the exit code.
- */

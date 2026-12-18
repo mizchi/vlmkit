@@ -127,7 +127,6 @@ export async function runComponentConsistency(
   const htmlPath = resolveSource(options.htmlPath);
   const viewport = options.viewport ?? { width: 1280, height: 900 };
   const referenceIndex = options.referenceIndex ?? 0;
-  const threshold = options.threshold ?? 0.03;
   const pixelTolerance = options.pixelTolerance ?? 0.1;
   const allowRules = parseDriftAllowRules(options.allow ?? []);
 

@@ -1,11 +1,12 @@
 import { execSync } from "node:child_process";
-import { readFile, writeFile, readdir } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { extractDiffSemantics } from "@mizchi/vlmkit-ai/intent.ts";
 import { diffA11yTrees, parsePlaywrightA11ySnapshot } from "@mizchi/vlmkit-core/a11y-semantic.ts";
 import { introspect, introspectToSpec, verifySpec } from "@mizchi/vlmkit-markup/inspect/introspect.ts";
 import type { UiSpec, A11yNode } from "@mizchi/vlmkit-core/types.ts";
+import { listFiles } from "./paths.ts";
 
 export interface SpecPaths {
   projectRoot: string;
@@ -13,15 +14,6 @@ export interface SpecPaths {
   snapshotsDir: string;
   specPath: string;
   expectationPath: string;
-}
-
-async function listFiles(dir: string, suffix: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir);
-    return entries.filter((e) => e.endsWith(suffix));
-  } catch {
-    return [];
-  }
 }
 
 /**

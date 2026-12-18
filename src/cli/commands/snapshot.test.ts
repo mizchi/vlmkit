@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vite-plus/test";
+import { determineSnapshotExitCode } from "../report-status.ts";
 import {
   parseSnapshotCliArgs,
   parseSnapshotConfig,
-  determineSnapshotExitCode,
   resolveSnapshotLabels,
   toSnapshotUrl,
   urlToSnapshotLabel,
@@ -111,6 +111,18 @@ describe("determineSnapshotExitCode", () => {
     assert.match(result.reasons[0] ?? "", /max diff ratio/i);
   });
 
+  it("still fails on any difference when both policies are enabled", () => {
+    const result = determineSnapshotExitCode(
+      [{ label: "home", viewport: "desktop", isNew: false, diffRatio: 0.0008 }],
+      {
+        failOnDiff: true,
+        maxDiffRatio: 0.01,
+      },
+    );
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.reasons, ["Diff detected while --fail-on-diff is enabled"]);
+  });
+
   it("accepts ratios up to the configured threshold", () => {
     const result = determineSnapshotExitCode([{ label: "home", viewport: "desktop", isNew: false, diffRatio: 0.01 }], {
       maxDiffRatio: 0.01,
@@ -146,6 +158,13 @@ describe("parseSnapshotConfig", () => {
 });
 
 describe("parseSnapshotCliArgs", () => {
+  it("resolves local capture and stability inputs relative to the same cwd as the output", () => {
+    for (const mode of [[], ["stability"]]) {
+      const parsed = parseSnapshotCliArgs([...mode, "snapshot.test.ts"], {}, import.meta.dirname);
+      assert.deepEqual(parsed.urls, [import.meta.url]);
+    }
+  });
+
   it("uses config routes when URLs are omitted", () => {
     const options = parseSnapshotCliArgs([], {
       baseUrl: "http://localhost:3000",
@@ -213,6 +232,14 @@ describe("parseSnapshotCliArgs", () => {
 
     assert.equal(options.mode, "approve");
     assert.equal(options.outputDir, "artifacts/snapshots");
+  });
+
+  it("keeps options for captures, saved reports and PNG sequences separate", () => {
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "a.png", "--threshold", "0.5"]), /--threshold/);
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "a.png", "--flipbook-out", "dir"]), /--flipbook-out/);
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "a.png", "b.png", "--label", "only one"]), /--label/);
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "--out", "demo.html"]), /No frame PNGs/);
+    assert.throws(() => parseSnapshotCliArgs(["page.html", "--no-loop"]), /--no-loop/);
   });
 
   it("parses snapshot stability-history report paths", () => {

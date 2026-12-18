@@ -15,6 +15,7 @@ import { cac } from "cac";
 import { BOLD, CYAN, DIM, RESET } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import { VLMKIT_VERSION } from "@mizchi/vlmkit-core/version.ts";
 import { loadGateRegistry } from "./gate-registry.ts";
+import { advancedHelp, rootHelp, taskHelp } from "./help.ts";
 
 const HELP_SENTINEL = "__VLMKIT_HELP_PASSTHROUGH__";
 
@@ -135,7 +136,6 @@ const SPECS: Record<string, Spec> = {
   migrationSubagent: spec("migration-subagent", () => import("../experiments/migration/migration-subagent.ts")),
   elementCompare: spec("element-compare", () => import("@mizchi/vlmkit-core/element-compare.ts")),
   smokeRunner: spec("smoke-runner", () => import("@mizchi/vlmkit-markup/inspect/smoke-runner.ts")),
-  flipbook: spec("flipbook-cli", () => import("./commands/flipbook-cli.ts")),
   strip: spec("strip-cli", () => import("./commands/strip-cli.ts")),
   storyboard: spec("storyboard-cli", () => import("./commands/storyboard-cli.ts")),
   checkAuto: spec("check-auto", () => import("./commands/auto-cli.ts")),
@@ -403,32 +403,6 @@ function describeGate(
   };
 }
 
-function printRootHelp(): void {
-  console.log(`vlmkit <command> [options]
-
-Deterministic verification for frontend work.
-
-Command groups:
-  check                         Inspect accessibility, layout, and design quality
-  diff                          Compare HTML, images, runs, and components
-  inspect                       Explore browser behavior and page structure
-  scan                          Inventory components, scrolling, and breakpoints
-  stress                        Exercise responsive and cross-browser variants
-  build / contract              Build and validate UI contract artifacts
-  verify / heal                 Gate markup and repair actionable failures
-
-Workflows:
-  snapshot / baseline / watch   Capture and manage visual baselines
-  diff-pr / batch / gates       Run repeatable local and CI gates
-  rules                         List gates and the rules each one can tune
-  workflow / markup-loop        Drive agent-oriented verification loops
-  act                           A browser agent whose steps are verified (goal + postconditions)
-  record / export playwright    Record a session in a browser; turn it into an @playwright/test spec
-  api / mcp                     Expose vlmkit to other tools
-
-Run \`vlmkit <command> --help\` for subcommands, options, and examples.`);
-}
-
 async function runGroupLeaf(groupName: string, leafName: string, rest: string[]): Promise<void> {
   // `check a11y` / `check drift` used to be hand-written two-segment branches
   // here, each with its own sub-table and its own "unknown X" error. They are
@@ -497,12 +471,18 @@ async function runGroupLeaf(groupName: string, leafName: string, rest: string[])
 }
 
 export async function runCli(argv: string[] = process.argv.slice(2)): Promise<void> {
-  // Answered before anything else so the compact index — the most common
-  // invocation — never pays for loading the gate registry.
-  const isTopLevelHelp =
-    argv.length === 0 || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help"));
-  if (isTopLevelHelp) {
-    printRootHelp();
+  // The common help paths need no gate registry or project plugins.
+  if (argv.length === 0 || (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h"))) {
+    console.log(rootHelp());
+    return;
+  }
+  if (argv.length === 1 && argv[0] === "help") {
+    console.log(advancedHelp);
+    return;
+  }
+  const brief = taskHelp(argv);
+  if (brief) {
+    console.log(brief);
     return;
   }
 
@@ -546,18 +526,11 @@ Run \`vlmkit <command> --help\` for subcommands, options, and examples.`);
   }
 
   // Snapshot / workflow / bench / api / report / skill (single-token).
-  // `vlmkit snapshot flipbook ...` is special-cased to delegate directly
-  // to the flipbook CLI (snapshot.ts doesn't have a `flipbook` mode).
   cli
     .command("snapshot [...args]", "Multi-viewport snapshot baseline + diff")
     .allowUnknownOptions()
     .action(async () => {
       const rest = passThrough(argv, ["snapshot"]);
-      if (rest[0] === "flipbook") {
-        await delegate(SPECS.flipbook, rest.slice(1));
-        return;
-      }
-      // The still-image sibling of `flipbook`: one PNG instead of an HTML player.
       if (rest[0] === "strip") {
         await delegate(SPECS.strip, rest.slice(1));
         return;
@@ -752,7 +725,7 @@ Options:
     await cli.runMatchedCommand();
   } else {
     process.stderr.write(`Unknown command: ${argv.join(" ")}\n\n`);
-    printRootHelp();
+    console.log(rootHelp());
     process.exitCode = 1;
   }
 }

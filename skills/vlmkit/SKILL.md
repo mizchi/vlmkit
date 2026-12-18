@@ -37,7 +37,7 @@ running a loop to detect and repair regressions.
 
 ## Automatic tool bootstrap
 
-### The version these workflows are written against: 0.29.0
+### The version these workflows are written against: 0.30.0
 
 Recorded here, once. The workflows do not repeat it, and
 `tests/skill-package.test.mjs` pins this line to the package's own version so the
@@ -49,10 +49,10 @@ project. If it is, read the local binary's version. For package managers that
 do not create `node_modules/.bin`, use their project-local exec command.
 
 ```sh
-./node_modules/.bin/vlmkit --version  # vlmkit/0.29.0 <platform>-<arch> node-v<version>: only the first word is compared
+./node_modules/.bin/vlmkit --version  # vlmkit/0.30.0 <platform>-<arch> node-v<version>: only the first word is compared
 ```
 
-- **Older, or not installed** → install `@mizchi/vlmkit@0.29.0` and use that.
+- **Older, or not installed** → install `@mizchi/vlmkit@0.30.0` and use that.
   A workflow that names a verb or a flag the installed CLI does not have fails
   with "unknown option", which reads as the user's mistake rather than as a
   version skew. Recent releases add gates and probe families that older CLIs
@@ -116,11 +116,20 @@ router's: those skills live in [mizchi/explainer](https://github.com/mizchi/expl
 The human-facing catalog, direct install commands, and category rationale are
 in the [vlmkit skill catalog](https://github.com/mizchi/vlmkit/tree/main/.claude/skills).
 
-## CLI Commands
+## Everyday CLI commands
 
-Every gate below is deterministic: Playwright + DOM / pixel math, no VLM and no
-API key. `vlmkit <group> --help` lists the rest, `vlmkit rules` the rules each
-gate can tune.
+Use the project-local CLI. Choose the command that matches the input.
+
+```bash
+vlmkit check integrity page.html        # Check a page for layout and runtime errors
+vlmkit snapshot page.html               # Save a baseline on the first run, compare on later runs
+vlmkit diff png before.png after.png    # Compare two existing screenshots
+```
+
+`vlmkit -h` lists these tasks. Use `vlmkit help` for the full command index,
+`vlmkit <command> --help` for options and `vlmkit rules` for gate rules.
+
+## Advanced CLI commands
 
 ### Is the page right? (no reference design)
 
@@ -167,7 +176,8 @@ vlmkit scan mock mock@2x.png                            # Normalize a raw mock t
 vlmkit check story <story-id>... --gallery <url>        # One component, at component size, against its baseline
 vlmkit diff html a.html b.html                          # Two files or URLs across viewports
 vlmkit diff png a.png b.png --elements-html page.html   # Two screenshots; selector candidates + shift estimates
-vlmkit snapshot <url>...                                # URL → baseline + diff
+vlmkit snapshot flipbook --output test-results/snapshots # Review changes in snapshot-report.json
+vlmkit snapshot flipbook a.png b.png --out review.html   # Replay an ordered PNG sequence
 vlmkit contract introspect|scaffold|validate ...        # UI Contract IR
 vlmkit heal selector page.html ".broken"                # Selector replacement candidates
 ```

@@ -23,8 +23,7 @@
  *   vlmkit check theme <html> [--output-dir dir]
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { PNG } from "pngjs";
 import { type PageLoadOptions, pickPageLoad } from "@mizchi/vlmkit-core/page-load.ts";
 import { openSource, resolveSource } from "@mizchi/vlmkit-core/page-open.ts";
@@ -32,7 +31,6 @@ import { extractComponentsFromFile, type ComponentBbox } from "../component/comp
 import { DIM, RESET, GREEN, RED, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { ruleTier } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";
-import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
 import {
   DETECT_THEME_STRATEGY,

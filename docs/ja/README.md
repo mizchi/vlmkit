@@ -1,71 +1,58 @@
 # vlmkit
 
-Visual Regression Testing ツールキット — ピクセル差分、computed style 差分、a11y ツリー差分、AI による CSS 自動修正。
+ページの崩れを探し、変更前後の見た目を比較できます。以下の3つは API キーなしで動きます。
 
-## 機能
+## セットアップ
 
-- **ピクセル差分** — pixelmatch v7 + ヒートマップ生成
-- **Computed style 差分** — `getComputedStyle` キャプチャ (hover/focus 含む)
-- **A11y ツリー差分** — アクセシビリティスナップショット比較
-- **CSS チャレンジベンチ** — CSS 削除/復元の自動化 (検出率 96.7%)
-- **2段階 AI パイプライン** — VLM (画像→構造化差分) + LLM (差分→CSS 修正)
-- **Migration VRT** — レスポンシブ viewport での HTML before/after 比較
-- **スナップショット** — URL ベースの複数 viewport キャプチャ + baseline 差分
-- **マスク** — セレクタベースのマスキング (アニメーション、カウンタ等の動的コンテンツ除外)
-- **Crater 統合** — BiDi による軽量プリスキャナー (1.66x 高速化、偽陽性 0%)
-
-## クイックスタート
+Node.js 24 以降を使います。プロジェクトごとに一度だけ実行してください。
 
 ```bash
-pnpm install
-
-# テスト実行 (341 テスト)
-pnpm test
-
-# 2つの HTML ファイルを比較
-vlmkit diff html before.html after.html
-
-# 2つの URL を比較
-vlmkit diff html --url http://localhost:3000/ --current-url http://localhost:8080/
-
-# URL のスナップショット (初回は baseline 作成、以降は差分計測)
-vlmkit snapshot http://localhost:3000/ http://localhost:3000/about/ --output snapshots/
-
-# 動的コンテンツをマスク
-vlmkit snapshot http://localhost:3000/ --mask ".marquee-container,.hero-badge"
-
-# CSS チャレンジベンチマーク
-pkf run css-bench -- --fixture page --trials 30
-
-# Fix ループ (CSS 破壊 → VLM 分析 → LLM 修正 → 検証)
-pkf run fix-loop -- --fixture page --seed 42
-
-# 実際のマークアップ作業用のエージェントループ
-vlmkit markup-loop init --topic checkout --title "Guest Checkout Smoke" \
-  --base-url http://localhost:3000 --provider anthropic
-vlmkit markup-loop observe
-vlmkit markup-loop doctor
-vlmkit markup-loop run --dry-run
-vlmkit markup-loop run
-
-# examples/ 配下の再現プロジェクト
-node examples/markup-loop-project/run.mjs
+npm install -D @mizchi/vlmkit
+npx playwright install chromium
 ```
 
-## CLI
+## ページが崩れていないか調べる
 
 ```bash
-vlmkit diff html <before.html> <after.html>     # Migration VRT (ファイルまたは URL)
-vlmkit snapshot <url1> [url2] ...             # 複数 viewport スナップショット + 差分
-vlmkit bench [options]                         # CSS チャレンジベンチマーク
-vlmkit report                                 # 検出パターンレポート
-vlmkit inspect smoke <file-or-url>                    # A11y 駆動ランダム操作テスト
-vlmkit markup-loop <init|observe|doctor|run> # plan/generate/VRT gate の導入用ループ
-vlmkit api serve [--port 3456]                    # API サーバー
-vlmkit api status [--url http://localhost:3456]   # サーバーヘルスチェック
+npx vlmkit check integrity http://localhost:3000/
 ```
 
-## 環境変数
+URL の代わりにローカルの HTML ファイルも渡せます。既定の3つの画面幅で問題を検出しなければ
+`CLEAN` と表示します。`DEFECTS` の場合はルール名、要素、画面幅を確認し、修正して再実行します。
+たとえば `[page-overflow-x] main @375` は幅 375px で main が横にはみ出したことを示します。
+既定では実行記録を `.vlmkit/run-ledger.jsonl` に追記します。
+
+## 前回の見た目と比べる
+
+```bash
+npx vlmkit snapshot http://localhost:3000/
+```
+
+初回は PC とモバイルの基準画像を既定で `test-results/snapshots/` に保存します。
+ページを編集したら同じコマンドを実行し、差分の割合とヒートマップを確認します。
+差分があっても既定の終了コードは 0 です。実行記録も上記のファイルに追記します。
+
+## 手元の PNG を2枚比べる
+
+```bash
+npx vlmkit diff png before.png after.png
+```
+
+変更されたピクセル数と割合を表示し、既定で `test-results/png-diff/` にヒートマップを保存します。
+この比較にはブラウザは不要です。
+
+## Advanced
+
+`npx vlmkit help` で組み込みコマンドの一覧が出ます。
+`npx vlmkit check integrity -h` で短い使い方を、`--help` で全オプションを確認できます。
+
+- [目的別にコマンドを選ぶ](../features.md)
+- [CI で差分を失敗にする条件を設定する](../configuration.md#snapshot-and-ci-configuration)
+- [JSON 出力、HTTP API、TypeScript クライアントを使う](../cli-reference.md)
+- [エージェント向けスキルを導入する](../configuration.md#agent-skills)
+- [日本語の解説を読む](../introduce.ja.md)
+
+### AI を利用する機能の環境変数
 
 | 変数 | 用途 | デフォルト |
 |------|------|----------|

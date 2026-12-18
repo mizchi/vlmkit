@@ -1,28 +1,22 @@
-# vlmkit CLI reference
+# Advanced — vlmkit CLI reference
 
-The complete command reference. For "which command do I want", start
-with [`features.md`](./features.md) (every command, one line each) or the
-use-case map in the [README](../README.md#when-to-use-what); for task recipes
-and done-condition sets see [`markup-assist.md`](./markup-assist.md).
+For everyday tasks, start with the [three examples](../README.md#when-to-use-what).
+Use the [command catalog](./features.md) to choose a check or the
+[workflow guide](./markup-assist.md) to combine checks.
 
-The CLI is organized into verb groups. Run `vlmkit <group> --help`
-for options.
-
-| Group | Subcommands |
+| Question | Run |
 |---|---|
-| `vlmkit diff` | `html`, `png`, `matrix`, `elements`, `component`, `browsers`, `agent`, `runs` |
-| `vlmkit check` | `integrity`, `auto`, `copy`, `layout`, `interactions`, `equivalence`, `asset`, `breakpoints`, `responsive`, `scroll`, `mobile`, `animation`, `motion`, `flash`, `story`, `grounding`, `a11y {contrast,touch,focus,tree}`, `palette`, `tokens`, `design`, `composition`, `color`, `theme`, `perf`, `drift {component,pages}`, `crater` |
-| `vlmkit scan` | `component`, `breakpoints`, `scroll`, `style`, `mock`, `handlers`, `a11y`, `video` |
-| `vlmkit build` | `component`, `page`, `gallery` |
-| `vlmkit verify` | `markup`, `flow` |
-| `vlmkit contract` | `introspect`, `validate`, `scaffold` |
-| `vlmkit heal` | `selector`, `markup` |
-| `vlmkit inspect` | `interact`, `explore`, `smoke`, `motion`, `locate`, `claims` |
-| `vlmkit stress` | `i18n`, `data`, `media` |
-| `vlmkit snapshot` | `[<url>...]`, `approve`, `fix-prompt`, `stability`, `flipbook`, `strip`, `storyboard`, `record-har`, `report` |
-| `vlmkit migration` | `compare`, `blind`, `subagent` |
-| `vlmkit workflow` | `init`, `capture`, `verify`, `approve`, `graph`, `affected`, `introspect`, `spec-verify`, `expect` |
-| Standalone | `vlmkit record`, `vlmkit export playwright`, `vlmkit batch`, `vlmkit gates`, `vlmkit rules`, `vlmkit mcp`, `vlmkit watch`, `vlmkit manifest`, `vlmkit diff-pr`, `vlmkit baseline`, `vlmkit markup-loop`, `vlmkit act`, `vlmkit api`, `vlmkit bench`, `vlmkit report`, `vlmkit skill` |
+| Which built-in commands are available? | `vlmkit help` |
+| What checks are installed in this project? | `vlmkit check --help` |
+| What can I set on this check? | `vlmkit check integrity --help` |
+| Which rules can I tune? | `vlmkit rules --json` |
+
+For automation, `vlmkit check integrity page.html --json` returns `verdict`,
+`counts` and `findings`. Read the finding's `rule` and `message` on failure.
+By default this gate exits 0 on success, 1 on a failing finding and 2 on a
+usage error. Use `--no-ledger` to skip recording the run or `--ledger <path>`
+to keep records elsewhere. See [navigation settings](./configuration.md#url-loading-and-deterministic-network-replay)
+if the page never becomes idle.
 
 ## Features
 
@@ -42,16 +36,12 @@ them are a few engines worth knowing by name:
   `@mizchi/vlmkit-plan` and `@mizchi/vlmkit-generate` (a user story into a test plan, then into a
   Playwright spec), and `@mizchi/vlmkit-judge` (the pure judges, usable without a browser).
 
-## Quick Start
+## Examples
 
-The examples below assume the `vlmkit` command is already installed and available on your PATH.
+These examples assume `vlmkit` is on your PATH. For a project install, prefix
+each command with `npx`.
 
 ```bash
-pnpm install
-
-# Run tests
-pnpm test
-
 # Compare two HTML files
 vlmkit diff html before.html after.html --output reports/
 
@@ -72,7 +62,10 @@ vlmkit snapshot http://localhost:3000/ http://localhost:3000/about/ --output sna
 vlmkit snapshot http://localhost:3000/issues?severity=critical --label critical-issues
 
 # Fail CI when diffs or new baselines are detected
-vlmkit snapshot http://localhost:3000/ --fail-on-diff --fail-on-new-baseline --max-diff-ratio 0.01
+vlmkit snapshot http://localhost:3000/ --fail-on-diff --fail-on-new-baseline
+
+# Allow up to 1% change per viewport, still fail on a new baseline
+vlmkit snapshot http://localhost:3000/ --max-diff-ratio 0.01 --fail-on-new-baseline
 
 # Promote accepted snapshot diffs to the new baseline
 vlmkit snapshot approve --output snapshots/
@@ -244,7 +237,12 @@ changes while nothing happens (a clock) is never an outcome. Every locator was r
 Playwright to that one element when it was recorded, best first: test id, role and name, label,
 placeholder, text, a CSS path last.
 
-### Snapshot (URL → baseline + diff)
+### Snapshot
+
+Run the capture again with the same input and output directory to compare.
+Inspect the report before running `snapshot approve`. Approval replaces the
+baselines for the selected entries. Without a label filter it applies to
+the report as a whole.
 
 ```bash
 vlmkit snapshot <url1> [url2] ...              # First run: baseline. Subsequent: baseline + diff
@@ -252,7 +250,7 @@ vlmkit snapshot approve                        # Promote *-current.png → *-bas
 vlmkit snapshot fix-prompt                     # Emit a subagent-ready prompt from snapshot-report.json
 vlmkit snapshot stability <url...>             # Run N iterations and report false-positive rate
 vlmkit snapshot flipbook                       # Diff three-frame (baseline ↔ current ↔ heatmap) HTML flipbooks
-vlmkit snapshot report                         # Render snapshot-report.json as Markdown
+vlmkit snapshot report test-results/snapshots/snapshot-report.json
 ```
 
 ### Integrity exemptions
@@ -280,38 +278,27 @@ vlmkit check integrity http://localhost:3000/ \
   --wait-until domcontentloaded --timeout 60000 --har fixtures/app.har
 ```
 
-#### Every gate that navigates takes these three
+#### Pages that never become idle
 
-`--timeout`, `--wait-until` and `--har` are on **all 20 gates that open a page**, not just
-`check integrity`. They come from one shared declaration (`PAGE_LOAD_INPUTS` /
-`parsePageLoad` in `@mizchi/vlmkit-core/page-load.ts`), so a new URL gate gets them by
-spreading it — and `src/cli/gate-page-load.test.ts` fails if it doesn't.
-
-**An SPA that never reaches network idle can now be gated directly.** That was the reported
-blocker: a page renders in ~480ms but one third-party request stays in flight forever, so
-`networkidle` never fires and every URL gate timed out before running a single check. A slow
-tile server does the same.
+For a page that polls or keeps connections open, set `--wait-until` to an
+earlier milestone. Bound the wait with `--timeout` in milliseconds. For
+repeatable responses use `--har` where the gate supports replay.
 
 ```bash
 vlmkit check a11y touch http://localhost:5173/ --wait-until domcontentloaded --timeout 10000
 ```
 
-**Lowering the milestone still waits for the render.** `domcontentloaded` alone would hand a
-gate the pre-render DOM, and it would report the "loading…" placeholder as the page — so a
-lowered milestone gets a bounded settle (idle wait, webfonts, one frame) before measuring.
-That is what the hand-rolled capture harnesses were doing, and it is why you no longer need
-one: serializing to static HTML first was lossy for canvas content and script-driven state.
-
-Two exceptions, both deliberate:
+After `domcontentloaded`, the check still gives the page a short time to
+render. Verify that it measured the intended state, especially if the
+page shows a loading screen first.
 
 - **`check perf` takes `--timeout` and `--wait-until` but rejects `--har`**, with a reason.
   Replay serves every response off local disk, so TTFB / LCP / FCP would measure disk reads —
   precisely the numbers the gate exists to produce, silently made meaningless. Note also that
   lowering its milestone moves the *start* of the `--observe` window, so the two numbers are
   not comparable across settings.
-- **`check drift component` takes none of them.** It reads the file and sets content; nothing
-  is navigated. Its input is spelled `<html-or-url>` and a URL has never worked — the `--help`
-  now says so rather than leaving it to be discovered.
+- **`check drift component` takes a local file.** Navigation and replay
+  options do not apply.
 
 **`--har` aborts what it did not record**, deliberately: `fallback` would let the
 never-settling request through and the run would hang exactly as before. The cost is that an
@@ -733,10 +720,9 @@ no-op, and the JSON is always
   "report": { /* the gate's own report, verbatim */ } }
 ```
 
-so a client gates on `verdict` / `counts` without knowing which gate ran. All
-37 gates are registry-driven; `vlmkit rules` lists them. Commands that produce
-artifacts rather than verdicts (`diff`, `build`, `contract`, `snapshot`, …) are
-not gates and keep their own flags.
+A client can read `verdict` and `counts` across gates. Run `vlmkit rules`
+to list the available gates. Commands that produce artifacts, including
+`diff`, `build`, `contract` and `snapshot`, have their own output contracts.
 
 ### Component-focused VRT (`check story`)
 
@@ -993,10 +979,6 @@ bundled one: it appears in group help and `vlmkit rules`, dispatches as
 `vlmkit <group> <leaf>`, and inherits the shared `--json` / `--advisory` /
 `--rule` behaviour, the run-ledger entry, and `vlmkit.gates.json` validation.
 Relative specifiers resolve against the config's directory, not the cwd.
-
-The bundled gates load the same way, from three plugins — `@mizchi/vlmkit-markup`
-(24 gates), `@mizchi/vlmkit-capture` (`check crater`) and the app itself
-(`check perf`) — so there is no privileged built-in path to diverge from.
 
 **Adding your own metric: [`docs/authoring-gates.md`](authoring-gates.md)** —
 the contract field by field, choosing severities and a category, reading project
@@ -2044,13 +2026,16 @@ vlmkit inspect smoke --url http://localhost:3000/ --max-actions 20 --record-vide
 # → videos/<hash>.webm
 ```
 
-Common flags: `--delay <ms>` controls per-frame duration (default 700),
-`--no-loop` stops at the last frame, `--no-autoplay` opens paused.
+With PNG paths, `--out` names one HTML file. Use `--no-loop` to stop at
+the last frame or `--no-autoplay` to open paused. Without PNG paths,
+`--output` selects the directory containing `snapshot-report.json` and
+`--flipbook-out` sets the destination directory. Both modes accept
+`--delay <ms>` (default 700).
 
 #### Agent-friendly diff summary
 
 When a coding agent is iterating with `vlmkit diff html`, the natural workflow
-(see [`docs/reports/2026-05-12-dogfood-shadcn-luna.md`](docs/reports/2026-05-12-dogfood-shadcn-luna.md))
+(see [`docs/reports/2026-05-12-dogfood-shadcn-luna.md`](./reports/2026-05-12-dogfood-shadcn-luna.md))
 is: read the worst-viewport PNGs side-by-side, then write a CSS patch.
 `vlmkit diff agent` collapses the inputs the agent needs into a single
 Markdown blob:
@@ -2188,7 +2173,11 @@ Available endpoints:
 
 When running on Workers, `/api/status` also reports detected `R2` / `KV` / `D1` storage bindings.
 
-TypeScript client:
+### TypeScript client
+
+Install `@mizchi/vlmkit` and start the server with `vlmkit api serve`.
+Import `VrtClient` from `@mizchi/vlmkit` or `@mizchi/vlmkit/client`.
+Call `status()` to check connectivity, then compare a baseline with a candidate.
 
 ```ts
 import { VrtClient } from "@mizchi/vlmkit/client";
@@ -2199,71 +2188,43 @@ const result = await client.compareHtml(
   "<main><button>Before</button></main>",
   "<main><button class='primary'>After</button></main>",
 );
+console.log(result.status);
+for (const { viewport, pixelDiff } of result.viewports) {
+  console.log(viewport.width, pixelDiff.diffRatio);
+}
 ```
 
-Install: `pnpm add @mizchi/vlmkit`
+The example changes the button text, so expect `fail` and a nonzero
+`diffRatio`. Read `result.status` for the comparison verdict. The earlier
+`client.status()` call reports server capabilities.
 
-`compareUrls(...)` is intended for public HTTP(S) targets. The API server rejects localhost and private-network URLs.
+`compareUrls(...)` accepts public HTTP(S) targets. The API server rejects
+localhost and private-network URLs. Use the CLI for local development URLs.
 
+For Playwright tests, import `toHaveScreenshotWithDiagnostics` or `nlAssert`
+from `@mizchi/vlmkit/playwright`. The package includes types for the
+options and results of both helpers.
 
-## Architecture
+## With a key: TypeSafe Jev
 
-```
-HTML (file or URL)
-    │
-    ├── Pixel diff (pixelmatch v7 → heatmap → diff ratio)
-    ├── Computed style diff (getComputedStyle → property-level changes)
-    ├── A11y tree diff (accessibility snapshot → structural changes)
-    └── Paint tree diff (Crater BiDi → layout tree comparison)
-          │
-          ▼
-    Detection & Classification
-          │
-          ▼
-    AI Fix Pipeline (optional)
-      Stage 1: VLM (cheap) → structured CHANGE report
-      Stage 2: LLM (accurate) → CSS fix suggestions
-          │
-          ▼
-    Dry-run verification → rollback if worse
-```
+Optional checks ask [TypeSafe Jev](https://docs.typesafe.ai) typed questions — a `box`, a yes/no (`noul`),
+a `choice` — with `TYPESAFEAI_API_KEY`. The model says **what** is there and **where**; the
+values come from the pixels and the page. It is never asked to name a measurement.
 
+Jev is opt-in. Where a command works without it, `--jev` turns it on (`diff png --jev`,
+`inspect motion --jev`). `inspect locate`, `inspect claims` and a `describe` click have no other
+engine, so they need the key and nothing else.
 
-## Project Structure
+| Feature | Command | Jev answers | vlmkit measures | Measured |
+|---|---|---|---|---|
+| Classify each diff region | `diff png --jev` | A `choice` per region: text, colour, position or presence | The regions themselves, from the pixel diff | Text 14/14, colour 18/18, presence 17/17; 1–6px shifts 11/16, every miss marked `uncertain` |
+| Find an element from a description | `inspect locate`, `click` with `describe` | Is it shown (`noul`), a `box`, then a `box` again on a magnified crop | The crop, cut from the original pixels; the point, in click coordinates | 94% of targets hit; 0 of 85 decoys accepted |
+| Check statements about a screen | `inspect claims --forbid/--expect` | One `noul` per statement, all in one request | Nothing: it advises and never gates | 54 of 55 planted problems caught; 0 false alarms on 43 clean pages |
+| Is an animation visibly broken? | `inspect motion --jev` | Per frame: is each target shown, its `box`, a `noul` per forbidden statement | Frames on the held clock; jumps, snap-backs and easing fitted from the boxes; with `--selector`, geometry from the page | 7/7 broken caught, 7/7 intact passed (deterministic gates: 3/7); ~$0.002 a page. Without `--jev`, from `--selector` alone and no key: 6/7 and 7/7 (text left on text needs Jev) |
 
-```
-src/
-  vrt.ts                    # Unified public CLI entry point
-  vrt-command-router.ts     # Root command routing + usage text
-  vrt-cli.ts                # Stateful workflow CLI
-  vrt-client.ts             # TypeScript client for the HTTP API
-  snapshot.ts               # URL snapshot + baseline diff
-  migration-compare.ts      # HTML/URL comparison across viewports
-  css-challenge-bench.ts    # CSS deletion/recovery benchmark
-  fix-loop.ts               # AI-powered CSS fix loop
-  vrt-reasoning-pipeline.ts # 2-stage VLM + LLM pipeline
-  heatmap.ts                # Pixel diff + heatmap generation
-  mask.ts                   # Selector-based visibility masking
-  vlm-client.ts             # OpenRouter / Gemini VLM client
-  llm-client.ts             # Multi-provider LLM client
-  api/
-    api-server.ts           # Hono API server
-packages/vlmkit-capture/src/
-  crater-client.ts          # Crater BiDi WebSocket client
-  crater-wasm.ts            # Crater layout-only JS/WASM adapter
-packages/vlmkit-heal/src/
-  router.ts                 # Cost-escalation model router (shared budget)
-  heal.ts                   # Self-healing loop state machine
-  clients.ts                # Observe (VLM) / codegen (LLM) tiers
-  cost.ts                   # Token×price billing so the budget cap works
-packages/vlmkit-plan/src/
-  plan.ts                   # User story + seed + observations -> Markdown test plan
-packages/vlmkit-generate/src/
-  generate.ts               # Markdown plan + rules -> Playwright spec source
-fixtures/
-  css-challenge/            # 9 HTML fixtures for CSS bench
-  migration/                # Migration comparison fixtures
-docs/
-  knowledge.md              # Accumulated experimental findings
-  reports/                  # Dated experiment reports
-```
+Asked to name an easing, Jev was at chance (7 of 21); fitted from its boxes, 21 of 21. Reports:
+[region kinds](./reports/2026-10-16-jev-region-kind.md),
+[locate](./reports/2026-10-16-jev-locate.md),
+[claims](./reports/2026-10-17-jev-claims.md),
+[easing](./reports/2026-10-18-jev-easing.md),
+[motion](./reports/2026-10-18-jev-motion.md).

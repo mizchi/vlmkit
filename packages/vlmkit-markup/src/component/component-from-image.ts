@@ -25,7 +25,7 @@
  *   vlmkit build component <target.png> <current.html> --states hover focus-visible
  */
 import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 import { type Page } from "playwright";
@@ -71,7 +71,6 @@ import {
   extractPaletteFromFile,
   findDominantBackgroundsFromFile,
   type PaletteColor,
-  type DominantBackgrounds,
 } from "../style/palette-extract.ts";
 // The Markdown rendering and its summaries live in `component-report-format.ts`:
 // pure, and previously untestable without a browser because they shared this file
@@ -94,9 +93,6 @@ import {
   buildSemanticDrilldown,
   captureLandmarkRegions,
   captureScrollportRegions,
-  describeLandmarkLayoutContract,
-  describeScrollportStatus,
-  selectNextSemanticDrilldown,
   type LandmarkRegion,
   type SemanticDrilldownEntry,
   type ScrollportRegion,
@@ -106,10 +102,8 @@ import {
   listComponentGoals,
   type ComponentGoalEvaluation,
   type ComponentCanvasEvidence,
-  type ComponentExpectedScrollportEvidence,
   type ComponentExpressiveMenuEvidence,
   type ComponentLandingEvidence,
-  type ComponentScrollportEvidence,
 } from "./component-goal.ts";
 import { type UiExpectedScrollportContract } from "../contract/ui-contract.ts";
 import {

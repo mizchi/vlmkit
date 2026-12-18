@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { basename, dirname, resolve as resolvePath } from "node:path";
+import { basename, resolve as resolvePath } from "node:path";
 import { extractCss, parseCssDeclarations, replaceCss } from "../css-challenge/css-challenge-core.ts";
 import type { MigrationDiffCategory } from "./migration-diff.ts";
 import type { MigrationFixCandidate } from "./migration-fix-candidates.ts";
@@ -1397,22 +1397,4 @@ function summarizeConvergenceStatus(
 function resolveVariantFile(report: MigrationCompareReport, result: MigrationCompareReportResult): string {
   if (result.variantFile) return result.variantFile;
   return report.variants.find((variantFile) => basename(variantFile, ".html") === result.variant) ?? result.variant;
-}
-
-function upsertDeclaration(body: string, property: string, value: string): string {
-  const declarations = body
-    .split(";")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-  let replaced = false;
-  const nextDeclarations = declarations.map((entry) => {
-    const [entryProperty] = entry.split(":");
-    if (entryProperty?.trim() !== property) return entry;
-    replaced = true;
-    return `${property}: ${value}`;
-  });
-  if (!replaced) {
-    nextDeclarations.push(`${property}: ${value}`);
-  }
-  return `${nextDeclarations.join("; ")};`;
 }

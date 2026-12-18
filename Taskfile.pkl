@@ -44,22 +44,22 @@ local introspectBench = new Task {
 local vlmkitDemo = new Task {
   name = "vlmkit-demo"
   cmd = "node src/demo/demo.ts"
-  inputs { "src/demo/demo.ts" }
+  inputs { "src/demo/demo.ts"; "src/demo/fixtures.ts"; "src/demo/io.ts" }
 }
 local vlmkitDemoFix = new Task {
   name = "vlmkit-demo-fix"
   cmd = "node src/demo/demo-fix-loop.ts"
-  inputs { "src/demo/demo-fix-loop.ts" }
+  inputs { "src/demo/demo-fix-loop.ts"; "src/demo/fixtures.ts"; "src/demo/io.ts" }
 }
 local vlmkitDemoMulti = new Task {
   name = "vlmkit-demo-multi"
   cmd = "node src/demo/demo-scenarios.ts"
-  inputs { "src/demo/demo-scenarios.ts" }
+  inputs { "src/demo/demo-scenarios.ts"; "src/demo/fixtures.ts"; "src/demo/io.ts" }
 }
 local vlmkitDemoMultistep = new Task {
   name = "vlmkit-demo-multistep"
   cmd = "node src/demo/demo-multistep.ts"
-  inputs { "src/demo/demo-multistep.ts" }
+  inputs { "src/demo/demo-multistep.ts"; "src/demo/fixtures.ts"; "src/demo/io.ts" }
 }
 
 // ---- CSS challenge bench ----

@@ -17,7 +17,6 @@
  * is that module's public output type and other files import it from there.
  */
 
-import { join } from "node:path";
 import type { HeatmapRegion } from "@mizchi/vlmkit-core/heatmap-regions.ts";
 import type { MatchedTextRow, RowGapDelta, TypographyMismatch } from "@mizchi/vlmkit-core/text-rows.ts";
 import type { UiExpectedScrollportContract } from "../contract/ui-contract.ts";

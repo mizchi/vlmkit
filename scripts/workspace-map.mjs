@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * The README's workspace map: every package.json in the workspace, layered by dependency
+ * The workspace map: every package.json in the workspace, layered by dependency
  * depth, as a mermaid flowchart.
  *
  *   node scripts/workspace-map.mjs           # print the ```mermaid block
- *   node scripts/workspace-map.mjs --write   # replace the block in README.md
+ *   node scripts/workspace-map.mjs --write   # replace the block in docs/design/package-decomposition.md
  *
  * Ported from `vlmkit-anim repo --mermaid` (`workspaceMermaid`, now in mizchi/explainer, and
  * `@mizchi/vlmkit-anim` deprecated on npm) so this repository draws its own map with no
- * dependency. `tests/readme-workspace-map.test.mjs` holds README.md to it.
+ * dependency. `tests/readme-workspace-map.test.mjs` holds docs/design/package-decomposition.md to it.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -85,11 +85,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const block = workspaceMermaid(root);
   if (process.argv.includes("--write")) {
-    const readmePath = join(root, "README.md");
-    const readme = readFileSync(readmePath, "utf8");
-    if (!FENCE.test(readme)) throw new Error("README.md has no ```mermaid flowchart BT block to replace");
-    writeFileSync(readmePath, readme.replace(FENCE, block));
-    console.log("README.md workspace map updated");
+    const docPath = join(root, "docs/design/package-decomposition.md");
+    const doc = readFileSync(docPath, "utf8");
+    if (!FENCE.test(doc))
+      throw new Error("docs/design/package-decomposition.md has no ```mermaid flowchart BT block to replace");
+    writeFileSync(docPath, doc.replace(FENCE, block));
+    console.log("docs/design/package-decomposition.md workspace map updated");
   } else {
     console.log(block);
   }

@@ -1,7 +1,8 @@
 import { describe, it } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
@@ -40,14 +41,56 @@ describe("vlmkit CLI tree (cac-based)", () => {
     assert.match(r.stdout, new RegExp(`vlmkit/${PACKAGE_VERSION.replaceAll(".", "\\.")}`));
   });
 
-  it("`vlmkit --help` stays a compact command index", () => {
-    const r = runVrt(["--help"]);
-    assert.equal(r.status, 0);
-    assert.ok(r.stdout.split("\n").length <= 60, "root help should fit in one terminal screen");
-    assert.doesNotMatch(r.stdout, /CHECK THE PAGE YOU JUST WROTE OR EDITED/);
-    assert.match(r.stdout, /Run `vlmkit <command> --help`/);
-    assert.match(r.stdout, /check/);
-    assert.match(r.stdout, /snapshot/);
+  it("root help shows just the everyday calls, with a way to find everything else", () => {
+    for (const args of [[], ["--help"], ["-h"]]) {
+      const r = runVrt(args);
+      assert.equal(r.status, 0);
+      assert.ok(r.stdout.split("\n").length <= 16);
+      assert.deepEqual(r.stdout.match(/^  vlmkit .+$/gm), [
+        "  vlmkit check integrity <html-or-url>",
+        "  vlmkit snapshot <html-or-url>",
+        "  vlmkit diff png <baseline.png> <current.png>",
+      ]);
+      assert.match(r.stdout, /Advanced.*vlmkit help/);
+    }
+  });
+
+  for (const [command, effect, option] of [
+    ["check integrity", ".vlmkit/run-ledger.jsonl", "--wait-until"],
+    ["snapshot", "test-results/snapshots", "--fail-on-diff"],
+    ["diff png", "test-results/png-diff", "--threshold"],
+  ] as const) {
+    it(`${command} -h shows effects, --help retains the full options`, () => {
+      const brief = runVrt([...command.split(" "), "-h"]);
+      assert.equal(brief.status, 0);
+      assert.ok(brief.stdout.includes(effect));
+      assert.ok(brief.stdout.includes(`vlmkit ${command} --help`));
+      assert.deepEqual(brief.stdout.match(/--[a-z-]+/g), ["--help"]);
+      const full = runVrt([...command.split(" "), "--help"]);
+      assert.equal(full.status, 0);
+      assert.ok(full.stdout.includes(option));
+      assert.doesNotMatch(full.stdout, /--some-flag/);
+    });
+  }
+
+  it("snapshot help only offers options used by the selected operation", () => {
+    const capture = runVrt(["snapshot", "--help"]);
+    assert.match(capture.stdout, /--mask/);
+    assert.doesNotMatch(capture.stdout, /--iterations|--min-diff/);
+    const approval = runVrt(["snapshot", "approve", "--help"]);
+    assert.match(approval.stdout, /--label/);
+    assert.match(approval.stdout, /all.*report/i);
+    assert.doesNotMatch(approval.stdout, /--fail-on-diff|--threshold|--iterations/);
+    const stability = runVrt(["snapshot", "stability", "--help"]);
+    assert.match(stability.stdout, /--iterations/);
+    assert.doesNotMatch(stability.stdout, /--fail-on-diff|--min-diff/);
+  });
+
+  it("snapshot help also lists commands routed outside the capture parser", () => {
+    const r = runVrt(["snapshot", "--help"]);
+    for (const subcommand of ["flipbook", "strip", "storyboard", "record-har", "report"]) {
+      assert.ok(r.stdout.includes(`vlmkit snapshot ${subcommand}`), subcommand);
+    }
   });
 
   it("`vlmkit diff` (group, no leaf) prints group usage", () => {
@@ -165,14 +208,69 @@ describe("vlmkit CLI tree (cac-based)", () => {
     assert.match(r.stdout, /a11y contrast/);
   });
 
-  it("`vlmkit snapshot flipbook` routes to flipbook-cli (not snapshot.ts)", () => {
+  it("snapshot flipbook explains both frame and report inputs", () => {
     const r = runVrt(["snapshot", "flipbook", "--help"]);
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /<frame1.png>/);
+    assert.match(r.stdout, /snapshot-report.json/);
     assert.doesNotMatch(r.stderr, /\[vlmkit deprecated\]/);
   });
 
+  it("snapshot flipbook reads a report when no frames are given and keeps explicit PNGs independent", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "vlmkit-flipbook-"));
+    try {
+      const baseline = resolve(dir, "page-desktop-baseline.png");
+      const current = resolve(dir, "page-desktop-current.png");
+      for (const path of [baseline, current, resolve(dir, "page-desktop_heatmap.png")]) {
+        writeFileSync(
+          path,
+          Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQYV2NgAAIAAAUAAarVyFEAAAAASUVORK5CYII=",
+            "base64",
+          ),
+        );
+      }
+      const entry = { label: "page", viewport: "desktop", screenshotPath: current, diffRatio: 0.125 };
+      writeFileSync(
+        resolve(dir, "snapshot-report.json"),
+        JSON.stringify({
+          results: [entry, { ...entry, label: "other" }, { ...entry, viewport: "tablet", diffRatio: 0 }],
+        }),
+      );
+      const report = runVrt(["snapshot", "flipbook", "--output", dir, "--label", "page"]);
+      assert.equal(report.status, 0, report.stderr);
+      const html = readFileSync(resolve(dir, "flipbooks/page-desktop.html"), "utf8");
+      assert.equal(html.match(/data:image\/png;base64,/g)?.length, 3);
+      assert.match(html, /12.50% diff/);
+      assert.ok(!existsSync(resolve(dir, "flipbooks/other-desktop.html")));
+      assert.ok(!existsSync(resolve(dir, "flipbooks/page-tablet.html")));
+
+      const out = resolve(dir, "sequence.html");
+      const frames = runVrt([
+        "snapshot",
+        "flipbook",
+        baseline,
+        current,
+        "--output",
+        out,
+        "--title",
+        "My changes",
+        "--delay",
+        "400",
+        "--no-loop",
+        "--no-autoplay",
+      ]);
+      assert.equal(frames.status, 0, frames.stderr);
+      const sequence = readFileSync(out, "utf8");
+      assert.match(sequence, /<title>My changes<\/title>/);
+      assert.match(sequence, /delayMs: 400, autoplay: false, loop: false/);
+      assert.equal(sequence.match(/data:image\/png;base64,/g)?.length, 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("`vlmkit snapshot strip` routes to strip-cli", () => {
-    // The still-image sibling of `flipbook`; both are special-cased under
-    // `snapshot` because snapshot.ts has no such mode.
     const r = runVrt(["snapshot", "strip", "--help"]);
     assert.equal(r.status, 0);
     assert.match(r.stdout, /vlmkit snapshot strip <frame1\.png>/);

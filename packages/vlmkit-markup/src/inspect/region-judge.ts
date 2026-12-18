@@ -36,7 +36,7 @@ import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "@mizchi/vlmkit-core/
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { ruleTier } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";
 
-import { buildPairImage, measureRegionDelta, parseRegionSpec, type JudgeRegion } from "./region-measurement.ts";
+import { buildPairImage, measureRegionDelta, type JudgeRegion } from "./region-measurement.ts";
 export { buildPairImage, measureRegionDelta, parseRegionSpec, type JudgeRegion } from "./region-measurement.ts";
 
 /** Mean per-channel delta below this refutes a VLM "different" claim. */

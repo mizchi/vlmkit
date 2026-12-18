@@ -9,7 +9,7 @@
  * a report about the page that was asked for.
  */
 
-import { readAll, readChoice, readFlag, readInt, readNumber } from "@mizchi/vlmkit-core/arg-reader.ts";
+import { readAll, readFlag, readInt, readNumber } from "@mizchi/vlmkit-core/arg-reader.ts";
 import { defineGate } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import {
   COLOR_SCHEME_INPUT,

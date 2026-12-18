@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 Dates are YYYY-MM-DD.
 
+## 0.30.0 — 2026-12-18
+
+- The CLI and quickstarts lead with `check integrity`, `snapshot` and `diff png`.
+  Use `vlmkit help` for the full index and append `--help` to a command for its options.
+  The Claude Code Marketplace and APM skill include both the everyday and Advanced examples.
+- `snapshot flipbook` now reads saved differences from `snapshot-report.json` when given
+  no PNG paths. Passing PNG paths still creates a single HTML player with `--out`.
+- Snapshot capture and stability checks resolve local files relative to the requested
+  working directory. Snapshot and migration reports share threshold checks.
+- Workspace packages reserve `./internal/*` for private implementation modules.
+  Existing public entry points remain available.
+- Removed the standalone CSS challenge demo and two development probes. Use
+  `vlmkit bench --trials 1` to run a single challenge.
+
 ## 0.29.0 — 2026-12-12
 
 Added:

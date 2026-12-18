@@ -6,85 +6,42 @@
  * Each step: detect issue -> AI diagnose -> fix -> next step.
  * Includes cascading issues where fixes cause new problems.
  *
- * Usage: ANTHROPIC_API_KEY=... npx tsx vrt/src/demo-multistep.ts
+ * Usage: node src/demo/demo-multistep.ts
  */
-import { readFile, mkdir, rm } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
-import { diffA11yTrees, parsePlaywrightA11ySnapshot, verifyA11yTree } from "@mizchi/vlmkit-core/a11y-semantic.ts";
-import { reasonAboutChanges, type ReasoningChain } from "@mizchi/vlmkit-ai/reasoning.ts";
+import { verifyA11yTree } from "@mizchi/vlmkit-core/a11y-semantic.ts";
+import { reasonAboutChanges } from "@mizchi/vlmkit-ai/reasoning.ts";
 import { encodePng } from "@mizchi/vlmkit-core/png-utils.ts";
 import { createLLMProvider } from "@mizchi/vlmkit-ai/llm-client.ts";
 import type { LLMProvider } from "@mizchi/vlmkit-ai/intent.ts";
 import type { A11yNode, PageExpectation, ChangeIntent } from "@mizchi/vlmkit-core/types.ts";
+import {
+  DIM as D,
+  RESET as R,
+  GREEN as G,
+  RED as RE,
+  YELLOW as Y,
+  CYAN as C,
+  BOLD as B,
+  hr,
+} from "@mizchi/vlmkit-core/terminal-colors.ts";
 
-const FIXTURES = join(import.meta.dirname!, "..", "..", "fixtures", "react-sample");
+import { createPng, type Rect, diffTrees } from "./fixtures.ts";
+import { loadTree, showFile, printChain } from "./io.ts";
+
 const TMP = join(import.meta.dirname!, "..", "..", "test-results", "demo-multistep");
 
 // ---- Terminal ----
-const D = "\x1b[2m",
-  R = "\x1b[0m",
-  G = "\x1b[32m",
-  RE = "\x1b[31m";
-const Y = "\x1b[33m",
-  C = "\x1b[36m",
-  B = "\x1b[1m";
 const BG_G = "\x1b[42m",
   BG_R = "\x1b[41m",
   BG_Y = "\x1b[43m";
 
-function hr() {
-  console.log(`${D}${"─".repeat(64)}${R}`);
-}
-async function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-function kittyShow(buf: Buffer, cols = 36) {
-  const b64 = buf.toString("base64");
-  const cs = 4096;
-  for (let i = 0; i < b64.length; i += cs) {
-    const chunk = b64.slice(i, i + cs);
-    const last = i + cs >= b64.length;
-    process.stdout.write(
-      i === 0 ? `\x1b_Ga=T,f=100,c=${cols},m=${last ? 0 : 1};${chunk}\x1b\\` : `\x1b_Gm=${last ? 0 : 1};${chunk}\x1b\\`,
-    );
-  }
-  process.stdout.write("\n");
-}
-async function showFile(path: string, label: string) {
-  console.log(`    ${D}${label}${R}`);
-  try {
-    kittyShow(await readFile(path));
-  } catch {
-    console.log("    (no image)");
-  }
-}
-
-// ---- PNG ----
-type Rect = { x: number; y: number; w: number; h: number; r: number; g: number; b: number };
-function mkPng(w: number, h: number, rects: Rect[], bg = { r: 245, g: 245, b: 250 }) {
-  const data = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    data[i * 4] = bg.r;
-    data[i * 4 + 1] = bg.g;
-    data[i * 4 + 2] = bg.b;
-    data[i * 4 + 3] = 255;
-  }
-  for (const r of rects)
-    for (let y = r.y; y < Math.min(r.y + r.h, h); y++)
-      for (let x = r.x; x < Math.min(r.x + r.w, w); x++) {
-        const i = (y * w + x) * 4;
-        data[i] = r.r;
-        data[i + 1] = r.g;
-        data[i + 2] = r.b;
-        data[i + 3] = 255;
-      }
-  return { width: w, height: h, data };
-}
 async function savePng(name: string, rects: Rect[]) {
   const p = join(TMP, name);
-  await encodePng(p, mkPng(320, 200, rects));
+  await encodePng(p, createPng(rects));
   return p;
 }
 
@@ -127,16 +84,6 @@ const SEARCH_OK: Rect[] = [
 ];
 
 // ---- Helpers ----
-async function loadTree(file: string): Promise<A11yNode> {
-  return JSON.parse(await readFile(join(FIXTURES, file), "utf-8"));
-}
-function diff(a: A11yNode, b: A11yNode) {
-  return diffA11yTrees(
-    parsePlaywrightA11ySnapshot("p", "p", a as any),
-    parsePlaywrightA11ySnapshot("p", "p", b as any),
-  );
-}
-
 async function callLLM(llm: LLMProvider | null, prompt: string, label: string): Promise<void> {
   if (!llm) {
     console.log(`    ${D}(AI skipped — set ANTHROPIC_API_KEY)${R}`);
@@ -150,7 +97,7 @@ async function callLLM(llm: LLMProvider | null, prompt: string, label: string): 
   console.log();
 }
 
-function printDiff(d: ReturnType<typeof diff>) {
+function printDiff(d: ReturnType<typeof diffTrees>) {
   for (const c of d.changes.slice(0, 8)) {
     const icon = c.severity === "error" ? `${RE}✗${R}` : c.severity === "warning" ? `${Y}~${R}` : `${D}·${R}`;
     console.log(`    ${icon} [${c.type}] ${c.description}`);
@@ -167,15 +114,6 @@ function printIssues(tree: A11yNode): number {
   for (const i of issues.slice(0, 5)) console.log(`    ${RE}✗${R} ${i.rule}: ${i.message}`);
   if (issues.length > 5) console.log(`    ${D}+${issues.length - 5} more${R}`);
   return issues.length;
-}
-
-function printChain(chain: ReasoningChain) {
-  const color = chain.verdict === "realized" ? G : chain.verdict === "not-realized" ? RE : Y;
-  console.log(`    Verdict: ${color}${B}${chain.verdict.toUpperCase()}${R}`);
-  for (const m of chain.mappings) {
-    console.log(`    ${m.realized ? G + "✓" : RE + "✗"}${R} ${m.expected}`);
-    if (m.actual) console.log(`      ${D}↔ ${m.actual}${R}`);
-  }
 }
 
 // ---- Step definition ----
@@ -342,7 +280,7 @@ export async function runDemoMultistep() {
 
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
-    hr();
+    hr(64);
     console.log(`\n  ${B}${C}[${i + 1}/${steps.length}]${R} ${B}${step.title}${R}`);
     console.log(`  ${D}${step.description}${R}\n`);
 
@@ -351,7 +289,7 @@ export async function runDemoMultistep() {
     await showFile(imgPath, "Current state:");
 
     // A11y diff from previous step
-    const d = diff(prevTree, tree);
+    const d = diffTrees(prevTree, tree);
     if (d.changes.length > 0) {
       console.log(`    ${B}Changes:${R} ${d.changes.length}${d.hasRegression ? ` ${BG_R} REGRESSION ${R}` : ""}`);
       printDiff(d);
@@ -406,7 +344,7 @@ In 3-4 sentences: explain what went wrong and give the specific fix.`,
   }
 
   // Final summary
-  hr();
+  hr(64);
   console.log(`\n  ${B}${C}Dashboard Rebuild Summary${R}\n`);
 
   for (let i = 0; i < stepResults.length; i++) {

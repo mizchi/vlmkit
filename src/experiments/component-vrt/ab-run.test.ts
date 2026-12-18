@@ -144,31 +144,31 @@ describe("seed planning", () => {
 
 describe("mutateValue", () => {
   it("deletes for the delete class", () => {
-    assert.equal(mutateValue("padding", "10px 18px", "delete"), "");
+    assert.equal(mutateValue("10px 18px", "delete"), "");
   });
 
   it("scales the first length for the value class", () => {
     // A wrong-but-present value is the commoner real regression than a missing
     // declaration, and it is harder for a differ — testing only deletion would
     // overstate both arms.
-    assert.equal(mutateValue("padding", "10px 18px", "value"), "22px 18px"); // 10*1.8+4
-    assert.equal(mutateValue("width", "40px", "value"), "76px");
+    assert.equal(mutateValue("10px 18px", "value"), "22px 18px"); // 10*1.8+4
+    assert.equal(mutateValue("40px", "value"), "76px");
   });
 
   it("swaps a display keyword when there is no length to scale", () => {
-    assert.equal(mutateValue("display", "inline-flex", "value"), "block");
+    assert.equal(mutateValue("inline-flex", "value"), "block");
   });
 
   it("changes only the colour for the colour class", () => {
-    assert.equal(mutateValue("background", "#eef3fd", "colour"), "#8a5cf6");
-    assert.match(mutateValue("background", "linear-gradient(120deg, #eef3fd, #f7f9fc)", "colour"), /linear-gradient/);
-    assert.equal(mutateValue("color", "var(--brand)", "colour"), "#8a5cf6");
+    assert.equal(mutateValue("#eef3fd", "colour"), "#8a5cf6");
+    assert.match(mutateValue("linear-gradient(120deg, #eef3fd, #f7f9fc)", "colour"), /linear-gradient/);
+    assert.equal(mutateValue("var(--brand)", "colour"), "#8a5cf6");
   });
 
   it("leaves a value it cannot perturb unchanged, so the trial is skippable", () => {
     // The runner drops these via isEffective rather than running a clean-vs-clean
     // comparison and scoring it as "both arms found nothing".
-    const plan = { property: "font", value: "sans-serif", replacement: mutateValue("font", "sans-serif", "value") };
+    const plan = { property: "font", value: "sans-serif", replacement: mutateValue("sans-serif", "value") };
     assert.equal(plan.replacement, plan.value);
     assert.equal(isEffective(plan as Parameters<typeof isEffective>[0]), false);
   });

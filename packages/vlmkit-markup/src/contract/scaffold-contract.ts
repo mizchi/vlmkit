@@ -320,7 +320,7 @@ function renderMarkerElement(marker: UiMarkerContract, ctx: RenderContext): stri
   }
 }
 
-function renderSlot(slot: UiSlotContract, ctx: RenderContext): string {
+function renderSlot(slot: UiSlotContract): string {
   const gridArea = slot.gridArea ? ` style="grid-area: ${esc(slot.gridArea)}"` : "";
   const marker = slot.marker ? ` data-marker="${esc(slot.marker)}"` : "";
   const name = slot.name ?? slot.id;
@@ -490,7 +490,7 @@ function renderLandmark(landmark: UiContractLandmark, ctx: RenderContext, depth:
   if (landmark.role === "navigation") {
     body.push(`<ul class="nav-list">`, ...[1, 2, 3].map((n) => `  <li><a href="#">Nav link ${n}</a></li>`), `</ul>`);
   }
-  for (const slot of landmark.slots ?? []) body.push(renderSlot(slot, ctx));
+  for (const slot of landmark.slots ?? []) body.push(renderSlot(slot));
   body.push(...renderContentPlaceholder(landmark));
   body.push(...renderRepeat(landmark));
   for (const child of ctx.childrenOf.get(landmark.id) ?? []) {
@@ -517,7 +517,7 @@ function renderLandmark(landmark: UiContractLandmark, ctx: RenderContext, depth:
 }
 
 /** Conventional app-shell area layout when root landmarks declare grid areas. */
-function screenWrapperCss(screen: UiContractScreen, roots: UiContractLandmark[]): string {
+function screenWrapperCss(roots: UiContractLandmark[]): string {
   const areas = roots.filter((l) => l.gridArea).map((l) => l.gridArea as string);
   if (areas.length >= 2) {
     const has = (a: string) => areas.includes(a);
@@ -659,7 +659,7 @@ export function scaffoldUiContractScreen(screen: UiContractScreen, options: Scaf
     }
   }
 
-  const cssBlocks = [BASE_CSS, ...decorationCss(screen), screenWrapperCss(screen, roots), ...ctx.css];
+  const cssBlocks = [BASE_CSS, ...decorationCss(screen), screenWrapperCss(roots), ...ctx.css];
   for (const [query, rules] of ctx.mediaCss) {
     cssBlocks.push(`${query} {\n  ${rules.join("\n  ")}\n}`);
   }

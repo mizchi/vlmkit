@@ -2,6 +2,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
 import { dirname } from "node:path";
+import { evaluationExitStatus, reportExitStatus, type ReportExitStatus } from "../../cli/report-status.ts";
+import type { EvaluationRates, EvaluationThresholds } from "../policy.ts";
 
 export interface SnapshotReportEntry {
   label: string;
@@ -89,10 +91,7 @@ export interface SnapshotStatusMatrixOptions {
   viewports?: string[];
 }
 
-export interface SnapshotReportExitStatus {
-  exitCode: number;
-  reasons: string[];
-}
+export type SnapshotReportExitStatus = ReportExitStatus;
 
 export interface SnapshotReportThresholdOptions {
   maxFalsePositiveRate?: number;
@@ -119,21 +118,16 @@ export interface SnapshotReportEvaluationTarget {
   result: SnapshotReportEvaluationResult;
 }
 
-export interface SnapshotReportEvaluationSummary {
+export interface SnapshotReportEvaluationSummary extends EvaluationRates {
   targetCount: number;
   resolvedCount: number;
   improvedCount: number;
   worsenedCount: number;
   missingCount: number;
-  successRate: number;
-  improvementRate: number;
   targets: SnapshotReportEvaluationTarget[];
 }
 
-export interface SnapshotReportEvaluationThresholdOptions {
-  minSuccessRate?: number;
-  minImprovementRate?: number;
-}
+export type SnapshotReportEvaluationThresholdOptions = EvaluationThresholds;
 
 export interface ParsedSnapshotReportSummaryCliArgs extends SnapshotReportThresholdOptions {
   mode: "summary";
@@ -344,34 +338,14 @@ export function determineSnapshotReportExitStatus(
     );
   }
 
-  return {
-    exitCode: reasons.length > 0 ? 1 : 0,
-    reasons,
-  };
+  return reportExitStatus(reasons);
 }
 
 export function determineSnapshotReportEvaluationExitStatus(
   summary: SnapshotReportEvaluationSummary,
   options: SnapshotReportEvaluationThresholdOptions,
 ): SnapshotReportExitStatus {
-  const reasons: string[] = [];
-
-  if (options.minSuccessRate !== undefined && summary.successRate < options.minSuccessRate) {
-    reasons.push(
-      `Success rate ${(summary.successRate * 100).toFixed(1)}% is below ${(options.minSuccessRate * 100).toFixed(1)}%`,
-    );
-  }
-
-  if (options.minImprovementRate !== undefined && summary.improvementRate < options.minImprovementRate) {
-    reasons.push(
-      `Improvement rate ${(summary.improvementRate * 100).toFixed(1)}% is below ${(options.minImprovementRate * 100).toFixed(1)}%`,
-    );
-  }
-
-  return {
-    exitCode: reasons.length > 0 ? 1 : 0,
-    reasons,
-  };
+  return evaluationExitStatus(summary, options);
 }
 
 export function formatSnapshotSummaryMarkdown(

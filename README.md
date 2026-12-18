@@ -2,49 +2,111 @@
 
 <p align="center"><img src="docs/assets/readme-hero.webp" width="100%" alt="The same web page on a phone, a tablet and a desktop monitor; a magnifying glass over the desktop finds overlapping text outlined in red, while a robot and a person tick off a checklist beside them." /></p>
 
-Deterministic verification toolkit for frontend work: markup gates
-(broken-page scan, copy fidelity, responsive boundaries, keyboard
-operability, scripted flows), visual regression over time, design
-audits, and repair tools. Built for humans and coding agents alike —
-every failing gate prints a machine-parsable fix list. Everything is
-key-free unless marked `[key]`.
+Check a page for layout defects, track visual changes over time, or compare
+two screenshots. All three tasks run locally without an API key.
 
-Requires Node 24+.
+[日本語](./docs/ja/README.md) · [Live demos](https://mizchi.github.io/vlmkit/demos/)
 
-## Quickstart — visual analysis with zero context
+## Setup
+
+Use Node.js 24 or newer. In the project you want to check, install once.
 
 ```bash
 npm install -D @mizchi/vlmkit
-npx playwright install chromium          # once
-
-# 1. find concrete visual defects on the page you're working on
-#    (no reference, no config, no API key — 3 viewports at once)
-npx vlmkit check integrity http://localhost:3000/
-#    -> verdict: DEFECTS … [page-overflow-x] @768: … main > p (right edge 924px)
-#                          [text-collision] @1280: "Total: €1,240" overlaps "Refunds: €80"
-#    fix what it names, re-run until: verdict: CLEAN
-
-#    long-polling page: choose an earlier navigation milestone
-npx vlmkit check integrity http://localhost:3000/ --wait-until domcontentloaded
-
-# 2. track what your edits change visually (1st run = baseline, then diffs)
-npx vlmkit snapshot http://localhost:3000/ --output .vlmkit/snapshots
-#    -> desktop 13.11% … mobile 6.57% + diff heatmaps next to the report
-#    intended? npx vlmkit snapshot approve --output .vlmkit/snapshots
+npx playwright install chromium
 ```
 
-From there: `check copy --manifest` (exact copy), `check breakpoints
---sweep` (responsive boundaries), `check interactions` (keyboard
-operability), `verify markup --target design.png` (match a design) —
-the full task-routing table, done-condition recipes, and agent
-integration (MCP server + `markup-assist` skill) live in
-**[`docs/markup-assist.md`](./docs/markup-assist.md)**.
+## When to use what
 
-## Demos
+### Is the page broken?
 
-**[mizchi.github.io/vlmkit/demos/](https://mizchi.github.io/vlmkit/demos/)** — every feature on a page with a
-known defect: the command, its whole output, and screenshots from the same run. Most pages are this
-repository's own test fixtures, so each command works from a clone after `pnpm build`.
+```bash
+npx vlmkit check integrity http://localhost:3000/
+```
+
+Use a local HTML file in place of the URL if you prefer. Read the verdict.
+`CLEAN` means no defects were found at the three default widths. For `DEFECTS`,
+look for the rule, element and affected widths, fix the page and rerun.
+For example, `[page-overflow-x] main @375` points to content wider than the
+phone viewport. Each run appends to `.vlmkit/run-ledger.jsonl` by default.
+
+### What changed since the last review?
+
+```bash
+npx vlmkit snapshot http://localhost:3000/
+```
+
+The first run saves desktop and mobile baselines in `test-results/snapshots/`
+by default. Run the same command after editing. Review the percentage and
+heatmap for each viewport. A difference alone leaves the exit code at 0.
+Snapshots also append to the run ledger.
+[Review and approve intentional changes](./docs/cli-reference.md#snapshot)
+before updating the baseline.
+
+### Already have two PNGs?
+
+```bash
+npx vlmkit diff png before.png after.png
+```
+
+Read the changed pixel count and percentage. The command writes a heatmap
+under `test-results/png-diff/` by default. It needs no browser.
+
+## Advanced
+
+Run `npx vlmkit help` for the built-in command index. Use `-h` in place of the
+inputs for a reminder, or `--help` for all options.
+For example, `npx vlmkit check integrity --help` covers JSON output, viewport
+selection and recording policy.
+
+| Task | Guide |
+|---|---|
+| <img src="docs/assets/icons/responsive.webp" width="20" height="20" alt="" /> Choose checks for an unfamiliar page | [Commands by task](./docs/features.md) and [agent workflows](./docs/markup-assist.md) |
+| <img src="docs/assets/icons/pointer.webp" width="20" height="20" alt="" /> Test interaction or a UI without a DOM | [Interaction checks](./docs/features.md#does-it-behave-state-sizes-input-data) and [accessibility trees](./docs/a11y-tree.md) |
+| <img src="docs/assets/icons/image-check.webp" width="20" height="20" alt="" /> Interpret visual differences | [CLI reference](./docs/cli-reference.md) and [optional TypeSafe Jev analysis](./docs/cli-reference.md#with-a-key-typesafe-jev) |
+| <img src="docs/assets/icons/bell-off.webp" width="20" height="20" alt="" /> Configure CI and failure thresholds | [Configuration](./docs/configuration.md#snapshot-and-ci-configuration) |
+| <img src="docs/assets/icons/plug.webp" width="20" height="20" alt="" /> Integrate with an app or agent | [TypeScript and HTTP](./docs/cli-reference.md#http-api) and [MCP](./packages/vlmkit-mcp/README.md) |
+| <img src="docs/assets/icons/wrench.webp" width="20" height="20" alt="" /> Add a custom check | [Gate plugins](./docs/authoring-gates.md) |
+
+### Install agent skills
+
+Install once and describe the result you want. You do not choose a
+specialized skill. The agent selects the workflow and verifies its work.
+
+<details>
+<summary>Install with APM, the skills CLI or Claude Code</summary>
+
+```bash
+# Install or update APM (macOS / Linux)
+curl -sSL https://aka.ms/apm-unix | sh
+
+# Install vlmkit with APM
+apm install mizchi/vlmkit
+
+# Or install with the skills CLI (APM is not required)
+npx skills add mizchi/vlmkit
+```
+
+Claude Code also supports the plugin installer.
+
+```
+/plugin marketplace add mizchi/vlmkit
+/plugin install vlmkit@vlmkit
+```
+
+All three installers expose one visible `vlmkit` skill. The 13 specialized
+workflows ship with it, without adding 13 separate skills.
+See the [workflow catalog](./.claude/skills/README.md) for all 13.
+
+</details>
+
+### Demos
+
+Try the [interactive demos](https://mizchi.github.io/vlmkit/demos/) or see
+[six sites and their review logs](https://mizchi.github.io/vlmkit/sites/).
+
+<details>
+<summary>Browse the demos by screenshot</summary>
 
 <!-- demos:start — generated by examples/demos/render.mjs -->
 | | Demo | Command |
@@ -69,190 +131,10 @@ repository's own test fixtures, so each command works from a clone after `pnpm b
 | <a href="https://mizchi.github.io/vlmkit/demos/zoom/"><img src="examples/demos/zoom/view.webp" width="220" alt="" /></a> | <img src="docs/assets/icons/zoom.webp" width="20" height="20" alt="Vision models" /> [Letting a vision model zoom into the original](https://mizchi.github.io/vlmkit/demos/zoom/) | `@mizchi/vlmkit-ai/zoom.ts` |
 <!-- demos:end -->
 
-Six whole sites built by agents, each beside the log of how it was judged, are at
-[/sites/](https://mizchi.github.io/vlmkit/sites/).
+</details>
 
-## Setup
-
-```bash
-npm install -D @mizchi/vlmkit     # or -g
-npx playwright install chromium   # once
-```
-
-vlmkit declares `playwright` as a peer and `@playwright/test` as an optional
-peer, reusing the versions already selected by the project instead of
-installing a second browser build.
-
-- **Coding agents (MCP)** — `.mcp.json`:
-  `{ "mcpServers": { "vlmkit": { "command": "npx", "args": ["-y", "@mizchi/vlmkit", "mcp"] } } }`
-- **Agent skill** — install the automatic `vlmkit` router once with APM or the
-  open `skills` CLI (commands below), then ask for the result in natural language.
-- **API keys** — only for `[key]` features (`heal markup`,
-  `check copy --vlm`, fix-loop): `OPENROUTER_API_KEY` /
-  `GEMINI_API_KEY` / `ANTHROPIC_API_KEY`.
-- **Snapshot / CI config** — `vlmkit.config.json` (routes, thresholds)
-  via `vlmkit workflow init`.
-
-Full setup detail: [`docs/configuration.md`](./docs/configuration.md).
-
-### Install agent skills
-
-Recommended: install the `vlmkit` skill package once. You do not choose a
-specialized skill; the agent classifies each frontend request, loads the
-matching bundled workflow, runs its deterministic gates, fixes failures, and
-reruns to green.
-
-```bash
-# Install or update APM (macOS / Linux)
-curl -sSL https://aka.ms/apm-unix | sh
-
-# Install vlmkit with APM
-apm install mizchi/vlmkit
-
-# Or install with the skills CLI (APM is not required)
-npx skills add mizchi/vlmkit
-```
-
-Inside Claude Code the same package installs as a plugin — no shell, and
-`/plugin marketplace update` picks up new workflows:
-
-```
-/plugin marketplace add mizchi/vlmkit
-/plugin install vlmkit@vlmkit
-```
-
-The APM bootstrap above is the [official recommended installer](https://microsoft.github.io/apm/getting-started/installation/)
-and resolves the latest binary for the current platform. It avoids depending on
-a stale package-manager formula.
-
-Then ask naturally: “implement this mock,” “check this page's responsive and
-keyboard behavior,” or “turn this story into stable Playwright tests.” There is
-no skill-selection step in the normal workflow. On first use, the agent detects
-the repository's package manager, reuses or adds `@mizchi/vlmkit` locally, and
-installs Chromium only if a selected gate reports it missing.
-
-All three installers expose one visible `vlmkit` skill. The 13 specialized
-workflows are internal resources bundled under that entry, so the agent selects
-them without adding 13 separate skills or copying the vlmkit source repository.
-
-See the [agent skill catalog](./.claude/skills/README.md) for all 13
-specialized skills, grouped by general verification, UI creation, test
-generation, comparison and monitoring, and evaluation and hardening.
-Explanation and figures (animations, D2 diagrams and slides)
-live in [mizchi/explainer](https://github.com/mizchi/explainer).
-
-## When to use what
-
-Everything is key-free unless marked `[key]`. Every command, one line each:
-[`docs/features.md`](./docs/features.md).
-
-| You want to… | Reach for |
-|---|---|
-| <img src="docs/assets/icons/page-check.webp" width="20" height="20" alt="" /> Check the page you just wrote/edited, no reference | `check auto` (picks the gates that apply and runs them) · `check integrity` (broken-page scan, 3 viewports) · `check copy --manifest` (copy present, visibly, verbatim) · `check css` (declarations the browser dropped, @media that never match) · `check layout --contract` · `scan scroll` / `scan handlers` |
-| <img src="docs/assets/icons/responsive.webp" width="20" height="20" alt="" /> Verify behavior, not pixels | `check breakpoints --sweep` · `check responsive` (every width, shrunk to breakpoint + declaration) · `check interactions` · `check scroll` · `check mobile` (touch phone: zoom, swipe, keyboard, notch) · `stress i18n\|data\|media` · `verify flow --flow` · `act` (a goal run as verified steps) |
-| <img src="docs/assets/icons/gallery.webp" width="20" height="20" alt="" /> Check that it moves right | `check animation` (held clock) · `inspect motion` (jumps, easing, origin, timing against a brief; `--track` for canvas) · `check flash` (WCAG 2.3.1) · `snapshot storyboard` |
-| <img src="docs/assets/icons/contrast.webp" width="20" height="20" alt="" /> Check an app with no DOM (Flutter web, Android, macOS) | `scan a11y` → `check a11y tree` |
-| <img src="docs/assets/icons/pointer.webp" width="20" height="20" alt="" /> Drive the page from a screenshot (computer use) | `check grounding` — action map in screenshot px, which element a click at each point actually reaches, `--mark` for a numbered overlay |
-| <img src="docs/assets/icons/target.webp" width="20" height="20" alt="" /> Match a target design | `verify markup --target` (done verdict + fix list) · `build page` / `build component` · `scan mock` (normalize @2x exports) |
-| <img src="docs/assets/icons/history.webp" width="20" height="20" alt="" /> Track changes over time (VRT) | `snapshot` (baseline → per-viewport diff → `snapshot approve`) · `watch` · `diff-pr` · `baseline` |
-| <img src="docs/assets/icons/compare.webp" width="20" height="20" alt="" /> Compare two versions | `diff html\|png\|elements` · `migration compare` · `check equivalence --region` |
-| <img src="docs/assets/icons/layout-grid.webp" width="20" height="20" alt="" /> Audit design quality | `check tokens\|theme\|palette` · `check design` (is the page consistent with itself — one button style or six) · `check composition` · `check color` · `check a11y contrast\|touch\|focus` · `check perf` · `check drift` |
-| <img src="docs/assets/icons/image-check.webp" width="20" height="20" alt="" /> Vet an image asset before it enters a slot | `check asset --slot --expect-transparent --against-bg --page-palette` |
-| <img src="docs/assets/icons/wrench.webp" width="20" height="20" alt="" /> Repair | `heal selector` (dead selector) · `heal markup` `[key]` (LLM auto-fix from a kickback) |
-| <img src="docs/assets/icons/stack.webp" width="20" height="20" alt="" /> Run gates over a whole site | `batch --gate "check integrity" "routes/**/*.html"` (parallel, `--shard i/n`, per-job timing) · `gates run` (same, from one reviewed config) |
-| <img src="docs/assets/icons/bell-off.webp" width="20" height="20" alt="" /> Audit what has been silenced | `gates suppressions` — every suppression with reason, owner, expiry; expired ones stop applying |
-| <img src="docs/assets/icons/plug.webp" width="20" height="20" alt="" /> Wire into agents / pipelines | [Hosted MCP on Cloudflare Workers](packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · `mcp` (local) · `contract` · `workflow` · `markup-loop` · `api` · `bench` · `skill` |
-
-Task-routing recipes and done-condition sets:
-[`docs/markup-assist.md`](./docs/markup-assist.md).
-
-## With a key: TypeSafe Jev
-
-Four tools ask [TypeSafe Jev](https://docs.typesafe.ai) typed questions — a `box`, a yes/no (`noul`),
-a `choice` — with `TYPESAFEAI_API_KEY`. The model says **what** is there and **where**; the
-values come from the pixels and the page. It is never asked to name a measurement.
-
-Jev is opt-in. Where a command works without it, `--jev` turns it on (`diff png --jev`,
-`inspect motion --jev`). `inspect locate`, `inspect claims` and a `describe` click have no other
-engine, so they need the key and nothing else.
-
-| Feature | Command | Jev answers | vlmkit measures | Measured |
-|---|---|---|---|---|
-| Classify each diff region | `diff png --jev` | A `choice` per region: text, colour, position or presence | The regions themselves, from the pixel diff | Text 14/14, colour 18/18, presence 17/17; 1–6px shifts 11/16, every miss marked `uncertain` |
-| Find an element from a description | `inspect locate`, `click` with `describe` | Is it shown (`noul`), a `box`, then a `box` again on a magnified crop | The crop, cut from the original pixels; the point, in click coordinates | 94% of targets hit; 0 of 85 decoys accepted |
-| Check statements about a screen | `inspect claims --forbid/--expect` | One `noul` per statement, all in one request | Nothing: it advises and never gates | 54 of 55 planted problems caught; 0 false alarms on 43 clean pages |
-| Is an animation visibly broken? | `inspect motion --jev` | Per frame: is each target shown, its `box`, a `noul` per forbidden statement | Frames on the held clock; jumps, snap-backs and easing fitted from the boxes; with `--selector`, geometry from the page | 7/7 broken caught, 7/7 intact passed (deterministic gates: 3/7); ~$0.002 a page. Without `--jev`, from `--selector` alone and no key: 6/7 and 7/7 (text left on text needs Jev) |
-
-Asked to name an easing, Jev was at chance (7 of 21); fitted from its boxes, 21 of 21. Reports:
-[region kinds](./docs/reports/2026-10-16-jev-region-kind.md),
-[locate](./docs/reports/2026-10-16-jev-locate.md),
-[claims](./docs/reports/2026-10-17-jev-claims.md),
-[easing](./docs/reports/2026-10-18-jev-easing.md),
-[motion](./docs/reports/2026-10-18-jev-motion.md).
-
-## The workspace
-
-```mermaid
-flowchart BT
-  subgraph L0["layer 0"]
-    p7["judge"]
-  end
-  subgraph L1["layer 1"]
-    p4["core"]
-  end
-  subgraph L2["layer 2"]
-    p1["ai"]
-    p2["animation-eval"]
-    p3["capture"]
-  end
-  subgraph L3["layer 3"]
-    p5["generate"]
-    p6["heal"]
-    p8["markup"]
-    p10["plan"]
-  end
-  subgraph L4["layer 4"]
-    p9["mcp"]
-  end
-  subgraph L5["layer 5"]
-    p0["vlmkit (cli)"]
-  end
-  p0 --> p1
-  p0 --> p2
-  p0 --> p3
-  p0 --> p4
-  p0 --> p5
-  p0 --> p6
-  p0 --> p7
-  p0 --> p8
-  p0 --> p9
-  p0 --> p10
-  p1 --> p4
-  p1 --> p7
-  p2 --> p4
-  p2 --> p7
-  p3 --> p4
-  p4 --> p7
-  p5 --> p1
-  p6 --> p1
-  p6 --> p3
-  p6 --> p4
-  p8 --> p1
-  p8 --> p2
-  p8 --> p3
-  p8 --> p4
-  p8 --> p7
-  p9 --> p4
-  p9 --> p7
-  p9 --> p8
-  p10 --> p1
-```
-
-Eleven packages, layer by layer from `judge` (no dependencies) to the CLI; an arrow points from a
-package to one it depends on. Generated from the manifests by `scripts/workspace-map.mjs`,
-and a test fails when this block drifts from them.
-
-## Examples
+<details>
+<summary>Example projects</summary>
 
 | | Example | What it shows |
 |---|---|---|
@@ -265,21 +147,11 @@ and a test fails when this block drifts from them.
 | <img src="docs/assets/icons/card.webp" width="24" height="24" alt="" /> | [Solitaire](./examples/solitaire/) | Klondike in plain HTML/CSS/JS, the drag-and-drop and animation dogfood target |
 | <img src="docs/assets/icons/page-check.webp" width="24" height="24" alt="" /> | [Intro page](./examples/vlmkit-intro-page/) | The dependency-free landing page, verified with vlmkit's own loop |
 
+</details>
+
 ## Documentation
 
-| Doc | Contents |
-|---|---|
-| [`docs/introduce.md`](./docs/introduce.md) | What is vlmkit? — narrative introduction assuming zero context |
-| [`docs/features.md`](./docs/features.md) | Every command, one line each, grouped by the question it answers (held to the CLI by a test) |
-| [`docs/markup-assist.md`](./docs/markup-assist.md) | Task-routing guide: which gate for which job, done-condition recipes, anti-gaming rules |
-| [`docs/cli-reference.md`](./docs/cli-reference.md) | Complete command reference: all groups, examples, workflow/API/HTTP, architecture, project structure |
-| [`docs/configuration.md`](./docs/configuration.md) | Install, MCP/skill setup, environment variables, snapshot/CI config, agent skills catalog |
-| [`docs/a11y-tree.md`](./docs/a11y-tree.md) | The `vlmkit-a11y/1` contract for apps with no DOM, and how to write a collector |
-| [`docs/authoring-gates.md`](./docs/authoring-gates.md) | Adding a gate of your own through a plugin |
-| [`packages/vlmkit-mcp/README.md`](./packages/vlmkit-mcp/README.md) | MCP tool table |
-| [`docs/README.md`](./docs/README.md) | Index of every document, with which are current reference and which are design history |
-| [`docs/knowledge.md`](./docs/knowledge.md) · [`docs/reports/`](./docs/reports/) | Accumulated evaluation findings and dated experiment reports |
-| [`CHANGELOG.md`](./CHANGELOG.md) | Release notes, including the 0.4.x → current command mapping |
+[Documentation index](./docs/README.md) · [Evaluation reports](./docs/reports/) · [Changelog](./CHANGELOG.md)
 
 ## License
 

@@ -7,7 +7,6 @@ import { createVlmkitMcpServer } from "./server.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const FIXTURE = join(REPO_ROOT, "fixtures/auto-markup-proof/interactive/reference.html");
-const GHOST_DIR = fileURLToPath(new URL("./", import.meta.url));
 
 function tool(name: string) {
   const t = TOOLS.find((x) => x.name === name);

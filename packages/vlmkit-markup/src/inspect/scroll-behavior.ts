@@ -22,7 +22,6 @@
  * CLI:
  *   vlmkit check scroll <html-or-url> [--json]
  */
-import { resolve } from "node:path";
 import { withAuthState } from "@mizchi/vlmkit-core/auth-state.ts";
 import { describeRedirect } from "@mizchi/vlmkit-core/navigation-redirect.ts";
 import { type PageLoadOptions, navigatePage, navigationOptions } from "@mizchi/vlmkit-core/page-load.ts";

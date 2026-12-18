@@ -33,7 +33,7 @@
  *                                      against the target.
  */
 import { readFile, writeFile, readdir, mkdir, stat } from "node:fs/promises";
-import { join, resolve, basename } from "node:path";
+import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";

@@ -72,9 +72,13 @@ npx vlmkit check design http://localhost:3000/ \
 
 ## MCP server
 
-Connect a Streamable HTTP client to your hosted Kitesurf Worker at `/mcp` with
-`VLMKIT_MCP_TOKEN` as the bearer token. The Worker exposes deterministic tools
-including screenshots, responsive sweeps and Veriss. [Hosting and client setup](../packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · [Coverage](../packages/vlmkit-mcp/README.md#kitesurf-coverage-checklist)
+Connect a Streamable HTTP client directly to your hosted Kitesurf Worker's
+`/mcp` endpoint. Use `VLMKIT_MCP_TOKEN` as the bearer token. The Worker offers
+deterministic checks including screenshots, responsive sweeps and Veriss.
+Available tools depend on the Worker configuration. After connecting, use
+`tools/list` to see which tools the deployment exposes.
+
+[Hosting and client setup](../packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · [Coverage](../packages/vlmkit-mcp/README.md#kitesurf-coverage-checklist)
 
 ### Local MCP with Playwright
 
@@ -92,13 +96,6 @@ Eleven tools (`verify_markup`, `check_integrity`, `check_copy`,
 `check_interactions`, `scan_handlers`, `build_page`, `build_gallery`,
 `check_story`, `check_layout`, `check_equivalence`, `verify_flow`). Tool table:
 [`packages/vlmkit-mcp/README.md`](../packages/vlmkit-mcp/README.md).
-
-## Agent skill
-
-Copy `.claude/skills/markup-assist/` into your project's
-`.claude/skills/` — a self-contained generalist skill that teaches an
-agent the task routing and the fix-loop discipline (assumes only that
-`npx vlmkit` runs).
 
 ## Environment Variables
 
@@ -143,63 +140,38 @@ set it for itself — see [`AGENTS.md`](../AGENTS.md). A half-name is an error r
 `gpt-5.6-luna` resolves (one whole path segment) and `gpt-5.6` does not (Luna, Luna Pro, Terra, Sol
 and their `:batch` variants all match it).
 
-## Snapshot / CI configuration
+## Snapshot and CI configuration
 
-Snapshot targets, thresholds, and per-route CI gates live in
-`vlmkit.config.json` (`vlmkit workflow init` scaffolds one); approval
-rules for intentional deviations live in `approval.json`
-(`vlmkit manifest`). See the [CLI reference](./cli-reference.md) for
-the snapshot, workflow, and diff-pr sections.
+The first `vlmkit snapshot page.html` saves a baseline. Repeat with the same
+input and output directory. By default, review the diff in
+`test-results/snapshots/snapshot-report.json`. Use `outputDir` in
+`vlmkit.config.json` to set a project default. An explicit `--output`
+overrides it for one run. Use the same directory for approval.
+
+```bash
+# Fail CI on a change or a missing baseline.
+vlmkit snapshot page.html --fail-on-diff --fail-on-new-baseline
+```
+
+To tolerate up to 1% change per viewport, use `--max-diff-ratio 0.01` in
+place of `--fail-on-diff`. The two checks run independently. If both are
+enabled, any difference still fails the run. A new baseline is a separate
+decision. Use `--fail-on-new-baseline` to catch an unexpected first run.
+This still writes the baseline.
+
+Run `vlmkit workflow init` to scaffold the project configuration. See the
+[CLI reference](./cli-reference.md) for thresholds, routes, approval rules
+and PR checks.
 
 ## Agent Skills
 
-vlmkit ships seventeen coding-agent skills under `.claude/skills/`. They wrap
-the most common workflows as standalone, agent-readable playbooks, and are
-published three ways from one source.
+Follow the [installation instructions](../README.md#install-agent-skills) for
+APM, the skills CLI or the Claude Code plugin.
 
-```bash
-# The whole router, via APM (https://agentskills.io)
-apm install mizchi/vlmkit
+Try “check the keyboard behavior of this page” or “turn this story into
+stable Playwright tests.” On first use, the agent detects
+the repository's package manager, reuses or adds `@mizchi/vlmkit` locally, and
+installs Chromium only if a selected gate reports it missing.
 
-# …or the skills CLI, which needs no APM
-npx skills add mizchi/vlmkit
-
-# …or one skill only, into the current repo's .claude/skills/
-apm install mizchi/vlmkit/.claude/skills/vrt-visual-diff
-```
-
-Inside Claude Code, as a plugin:
-
-```
-/plugin marketplace add mizchi/vlmkit
-/plugin install vlmkit@vlmkit
-```
-
-The marketplace manifest is `.claude-plugin/marketplace.json`, and its one
-plugin points at `./skills/vlmkit` — the same package the skills CLI publishes,
-rather than a fourth copy. `tests/skill-package.test.mjs` asserts that, because
-each copy is somewhere `pnpm sync:skills` has to be remembered.
-
-| Skill | Entry workflow | Use when |
-|---|---|---|
-| `markup-assist` | `vlmkit check integrity\|copy\|layout\|breakpoints\|…` | Generalist: edited markup, no reference, want the smallest correctness gate |
-| `mock-markup` | `vlmkit scan mock` → `verify markup` loop | Implement from a Figma export or retina screenshot with no reference HTML |
-| `vrt-visual-diff` | `vlmkit diff html` → `vlmkit diff agent` | One-shot "did this CSS edit visibly change something?" |
-| `vrt-migration-eval` | `vlmkit migration compare\|blind\|subagent` | Framework / CSS-lib / build-system swap audit |
-| `vrt-css-fix-loop` | `fix-loop.ts` (VLM-driven) | Closed-loop CSS auto-repair benchmark |
-| `vrt-markup-synth` | `vlmkit build\|scan\|check\|stress *` | Screenshot → HTML/CSS, token / theme / i18n audits |
-| `vrt-regression-watch` | `vlmkit diff agent --previous --fail-on-regression` | Per-PR or scheduled regression gate |
-| `spec-to-playwright` | `init-agents` or `@mizchi/vlmkit-plan/generate` → deterministic VRT → `@mizchi/vlmkit-heal` | Spec → Playwright test with stable VRT + self-healing |
-| `auto-markup` | `check palette` → `contract scaffold` → `build page\|component` loop | Rebuild a page from a target screenshot, agent-as-VLM, no API key |
-| `dynamic-markup` | auto-markup + gates: `check breakpoints` / `scan scroll` / `check animation\|motion` | Markup whose spec includes breakpoints, scrollports, animations |
-| `markup-decompose` | routes `contract introspect` → `auto-markup` → `check story` | Whole screen: decide the component split, then freeze each part as a baseline |
-| `component-vrt` | `vlmkit check story --gallery <url>` | Repair one component with a component-sized diff; includes gallery templates (vanilla / React / Vue) |
-| `agent-validation-loop` | disposable subagent runs → friction → fix → re-run | Harden a CLI/library by measuring whether agents can drive it |
-
-Each skill assumes the `vlmkit` CLI is on `$PATH` (this repo published as
-a Node package, or built from source) and Node 24+. VLM-using skills
-(`fix-loop`, `markup-synth`, `migration subagent`) additionally need
-one of `OPENROUTER_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY`
-depending on the model selected via `VLMKIT_VLM_MODEL`. `auto-markup` and
-`dynamic-markup` need no key: the driving agent's own vision is the VLM
-and every measurement tool is deterministic (Playwright + pixel math).
+See the [workflow catalog](../.claude/skills/README.md) for individual
+workflows, inputs and completion criteria.

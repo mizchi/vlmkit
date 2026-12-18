@@ -5,76 +5,24 @@
  * Displays images inline via kitty graphics protocol while
  * running fixture scenarios to demonstrate the VRT pipeline.
  *
- * Usage: npx tsx vrt/src/demo.ts
+ * Usage: node src/demo/demo.ts
  */
-import { readFile, mkdir, rm } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
-import { diffA11yTrees, parsePlaywrightA11ySnapshot } from "@mizchi/vlmkit-core/a11y-semantic.ts";
 import { reasonAboutChanges } from "@mizchi/vlmkit-ai/reasoning.ts";
 import { matchA11yExpectation } from "../vrt/snapshot/expectation.ts";
 import { compareScreenshots } from "@mizchi/vlmkit-core/heatmap.ts";
 import { encodePng } from "@mizchi/vlmkit-core/png-utils.ts";
 import { classifyVisualDiff } from "@mizchi/vlmkit-markup/visual-semantic.ts";
 import type { PageExpectation, ChangeIntent, VrtSnapshot } from "@mizchi/vlmkit-core/types.ts";
+import { DIM, RESET, GREEN, RED, YELLOW, CYAN, BOLD, hr } from "@mizchi/vlmkit-core/terminal-colors.ts";
 
-const FIXTURES = join(import.meta.dirname!, "..", "..", "fixtures", "react-sample");
+import { createPng, type Rect, diffTrees } from "./fixtures.ts";
+import { loadTree, showPng } from "./io.ts";
+
 const TMP = join(import.meta.dirname!, "..", "..", "test-results", "demo");
-
-// ---- Kitty Graphics Protocol ----
-
-function kittyShow(pngBuffer: Buffer, opts: { width?: number; id?: number } = {}) {
-  const b64 = pngBuffer.toString("base64");
-  const cols = opts.width ?? 40;
-  // Chunked transfer for large images
-  const chunkSize = 4096;
-  for (let i = 0; i < b64.length; i += chunkSize) {
-    const chunk = b64.slice(i, i + chunkSize);
-    const isLast = i + chunkSize >= b64.length;
-    if (i === 0) {
-      process.stdout.write(`\x1b_Ga=T,f=100,c=${cols},m=${isLast ? 0 : 1};${chunk}\x1b\\`);
-    } else {
-      process.stdout.write(`\x1b_Gm=${isLast ? 0 : 1};${chunk}\x1b\\`);
-    }
-  }
-  process.stdout.write("\n");
-}
-
-async function showPngFile(path: string, label?: string) {
-  if (label) console.log(`  ${label}`);
-  try {
-    const buf = await readFile(path);
-    kittyShow(buf);
-  } catch {
-    console.log("  (image not available)");
-  }
-}
-
-// ---- PNG Generation (simple mock UI) ----
-
-type Rect = { x: number; y: number; w: number; h: number; r: number; g: number; b: number };
-
-function createPng(width: number, height: number, regions: Rect[], bg = { r: 245, g: 245, b: 250 }) {
-  const data = new Uint8Array(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    data[i * 4] = bg.r;
-    data[i * 4 + 1] = bg.g;
-    data[i * 4 + 2] = bg.b;
-    data[i * 4 + 3] = 255;
-  }
-  for (const r of regions) {
-    for (let y = r.y; y < Math.min(r.y + r.h, height); y++) {
-      for (let x = r.x; x < Math.min(r.x + r.w, width); x++) {
-        const i = (y * width + x) * 4;
-        data[i] = r.r;
-        data[i + 1] = r.g;
-        data[i + 2] = r.b;
-        data[i + 3] = 255;
-      }
-    }
-  }
-  return { width, height, data };
-}
 
 // UI parts
 const HEADER = (hasNav: boolean): Rect[] => [
@@ -214,14 +162,8 @@ const scenarios: DemoScenario[] = [
 
 // ---- Main ----
 
-import { DIM, RESET, GREEN, RED, YELLOW, CYAN, BOLD, hr } from "@mizchi/vlmkit-core/terminal-colors.ts";
-
 function separator() {
   hr(60);
-}
-
-async function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
 }
 
 export async function runDemo() {
@@ -231,7 +173,7 @@ export async function runDemo() {
   console.log(`${BOLD}${CYAN}║  VRT + Semantic Verification Demo                ║${RESET}`);
   console.log(`${BOLD}${CYAN}╚══════════════════════════════════════════════════╝${RESET}\n`);
 
-  const baseline = JSON.parse(await readFile(join(FIXTURES, "baseline.a11y.json"), "utf-8"));
+  const baseline = await loadTree("baseline.a11y.json");
 
   for (const sc of scenarios) {
     separator();
@@ -239,18 +181,18 @@ export async function runDemo() {
     console.log(`${DIM}${sc.description}${RESET}\n`);
 
     // Generate & show mock screenshots
-    const basePng = createPng(320, 200, sc.baselineRegions);
-    const snapPng = createPng(320, 200, sc.snapshotRegions);
+    const basePng = createPng(sc.baselineRegions);
+    const snapPng = createPng(sc.snapshotRegions);
     const basePath = join(TMP, `${sc.name}-base.png`);
     const snapPath = join(TMP, `${sc.name}-snap.png`);
     await encodePng(basePath, basePng);
     await encodePng(snapPath, snapPng);
 
     console.log(`  ${DIM}Baseline:${RESET}`);
-    await showPngFile(basePath);
+    await showPng(basePath);
 
     console.log(`  ${DIM}Snapshot:${RESET}`);
-    await showPngFile(snapPath);
+    await showPng(snapPath);
 
     // Visual diff + heatmap
     const snapshot: VrtSnapshot = {
@@ -264,7 +206,7 @@ export async function runDemo() {
     const vrtDiff = await compareScreenshots(snapshot, { outputDir: TMP });
     if (vrtDiff && vrtDiff.diffPixels > 0) {
       console.log(`  ${DIM}Heatmap (${(vrtDiff.diffRatio * 100).toFixed(1)}% changed):${RESET}`);
-      if (vrtDiff.heatmapPath) await showPngFile(vrtDiff.heatmapPath);
+      if (vrtDiff.heatmapPath) await showPng(vrtDiff.heatmapPath);
       const semantic = classifyVisualDiff(vrtDiff);
       console.log(`  ${DIM}Visual Semantic: ${semantic.summary}${RESET}`);
     } else {
@@ -272,10 +214,8 @@ export async function runDemo() {
     }
 
     // A11y diff
-    const snapshotTree = JSON.parse(await readFile(join(FIXTURES, sc.snapshotFile), "utf-8"));
-    const baseSnap = parsePlaywrightA11ySnapshot("home", "home", baseline as any);
-    const snapSnap = parsePlaywrightA11ySnapshot("home", "home", snapshotTree as any);
-    const a11yDiff = diffA11yTrees(baseSnap, snapSnap);
+    const snapshotTree = await loadTree(sc.snapshotFile);
+    const a11yDiff = diffTrees(baseline, snapshotTree, "home");
 
     if (a11yDiff.changes.length > 0) {
       console.log(

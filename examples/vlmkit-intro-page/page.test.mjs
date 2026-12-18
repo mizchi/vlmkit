@@ -623,14 +623,18 @@ test("the feature-gallery link counts the demos the gallery has", async () => {
   assert.ok(messages.ja["demo.features"].startsWith(`${DEMOS.length}の機能`), messages.ja["demo.features"]);
 });
 
-test("the TypeSafe Jev table names the same four commands as the README", async () => {
-  // The page and the README carry the same table; a command renamed in one and not the other
-  // should fail here rather than ship a page naming a command the CLI no longer has.
-  const [html, readme] = await Promise.all([read("index.html"), readFile(join(exampleDir, "../../README.md"), "utf8")]);
+test("the TypeSafe Jev table names the same four commands as the CLI reference", async () => {
+  const [html, reference, readme] = await Promise.all([
+    read("index.html"),
+    readFile(join(exampleDir, "../../docs/cli-reference.md"), "utf8"),
+    readFile(join(exampleDir, "../../README.md"), "utf8"),
+  ]);
+  assert.ok(readme.includes("./docs/cli-reference.md#with-a-key-typesafe-jev"));
   const table = html.slice(html.indexOf('data-testid="jev-features"'), html.indexOf('class="jev-note"'));
   const commands = [...table.matchAll(/<code>([^<]+)<\/code>/g)].map((m) => m[1]);
   assert.deepEqual(commands, ["diff png --jev", "inspect locate", "inspect claims", "inspect motion --jev"]);
-  const section = readme.slice(readme.indexOf("## With a key: TypeSafe Jev"), readme.indexOf("## The workspace"));
+  const section = reference.split("## With a key: TypeSafe Jev")[1]?.split("\n## ")[0];
+  assert.ok(section);
   for (const command of commands)
-    assert.ok(section.includes(`\`${command}`), `${command} is missing from the README table`);
+    assert.ok(section.includes(`\`${command}`), `${command} is missing from the CLI reference table`);
 });

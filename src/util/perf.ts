@@ -20,8 +20,6 @@
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { type PageLoadWaitUntil, navigationOptions } from "@mizchi/vlmkit-core/page-load.ts";
 import { DIM, RESET, GREEN, RED, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";

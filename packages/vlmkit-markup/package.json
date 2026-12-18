@@ -1,6 +1,6 @@
 {
   "name": "@mizchi/vlmkit-markup",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "VLM-driven markup tooling for VRT: component extract, design-token / theme-parity / i18n-stress / palette checks, dep-graph, selector heal, smoke runner.",
   "license": "MIT",
   "author": "mizchi",
@@ -50,6 +50,7 @@
       "types": "./dist/rules.d.mts",
       "import": "./dist/rules.mjs"
     },
+    "./internal/*": null,
     "./*.ts": {
       "types": "./dist/*.d.mts",
       "import": "./dist/*.mjs"

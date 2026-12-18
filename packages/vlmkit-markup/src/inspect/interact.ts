@@ -49,7 +49,7 @@
  *   vlmkit inspect interact <html-or-url> --sequence <path-to-sequence.json>
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { type Browser, type Page } from "playwright";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
 import { compareScreenshots } from "@mizchi/vlmkit-core/heatmap.ts";
@@ -58,7 +58,7 @@ import { annotateHeatmapRegionKinds } from "../heatmap-region-kinds.ts";
 import { healSelector } from "../heal/selector-heal.ts";
 import type { VrtSnapshot } from "@mizchi/vlmkit-core/types.ts";
 import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
-import { DIM, RESET, GREEN, RED, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
+import { DIM, RESET, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import { classifyHealTier } from "./selector-heal-calibration.ts";
 import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";
 import { UsageError } from "@mizchi/vlmkit-core/cli-error.ts";
