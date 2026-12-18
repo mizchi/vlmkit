@@ -39,11 +39,6 @@ function bucket(r: number, g: number, b: number): number {
   return ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
 }
 
-/** Cap sampling around ~40k pixels so huge regions stay cheap. */
-function strideFor(width: number, height: number): number {
-  return Math.max(1, Math.floor(Math.sqrt((width * height) / 40000)));
-}
-
 export function classifyRegion(
   data: Uint8Array,
   imageWidth: number,
@@ -53,27 +48,29 @@ export function classifyRegion(
     return { kind: "hairline", confident: true };
   }
 
-  const stride = strideFor(bbox.width, bbox.height);
+  // Keep horizontal neighbours intact. Skipping every other column can turn
+  // alternating ink and background pixels into an apparently solid block.
+  const rows = Math.min(bbox.height, Math.ceil(40_000 / bbox.width));
+  const rowStep = (bbox.height - 1) / Math.max(1, rows - 1);
+  const samples = rows * bbox.width;
+  const pairs = rows * (bbox.width - 1);
   const counts = new Map<number, number>();
-  let samples = 0;
   let transitions = 0;
   let bigJumps = 0;
-  let pairs = 0;
-  for (let y = bbox.top; y < bbox.top + bbox.height; y += stride) {
-    let prev = -1;
+  for (let row = 0; row < rows; row++) {
+    const y = bbox.top + Math.round(row * rowStep);
+    let prev = 0;
     let pr = 0,
       pg = 0,
       pb = 0;
-    for (let x = bbox.left; x < bbox.left + bbox.width; x += stride) {
+    for (let x = bbox.left; x < bbox.left + bbox.width; x++) {
       const o = (y * imageWidth + x) * 4;
       const r = data[o]!,
         g = data[o + 1]!,
         b = data[o + 2]!;
       const key = bucket(r, g, b);
       counts.set(key, (counts.get(key) ?? 0) + 1);
-      samples++;
-      if (prev >= 0) {
-        pairs++;
+      if (x > bbox.left) {
         if (key !== prev) transitions++;
         const jump = Math.max(Math.abs(r - pr), Math.abs(g - pg), Math.abs(b - pb));
         if (jump > 48) bigJumps++;
@@ -84,30 +81,27 @@ export function classifyRegion(
       pb = b;
     }
   }
-  if (samples === 0) return { kind: "mixed", confident: false };
-
-  const sorted = [...counts.values()].sort((a, b) => b - a);
-  const dominantShare = sorted[0]! / samples;
+  const dominantShare = Math.max(...counts.values()) / samples;
   const distinctColors = counts.size;
-  const transitionDensity = pairs > 0 ? transitions / pairs : 0;
+  const transitionDensity = transitions / pairs;
   // The load-bearing discriminator, calibrated on real renders: text is
   // hard ink↔background edges (big-jump density 0.13-0.52 measured on
   // clean AND jpeg-degraded text), while photos/gradients change color
   // in small steps (0-0.005 measured) — a quantized-bucket transition
   // count can NOT separate them (a smooth gradient transitions every
   // few pixels too), the JUMP SIZE can.
-  const bigJumpDensity = pairs > 0 ? bigJumps / pairs : 0;
+  const bigJumpDensity = bigJumps / pairs;
+  if (bigJumpDensity >= 0.08) {
+    return { kind: "text", confident: bigJumpDensity >= 0.13 };
+  }
 
   // A truly solid block transitions only at antialiased borders. The
   // big-jump exclusion keeps a sparse text line inside a roomy bbox
   // (background-dominant but full of hard edges) out of "solid", and
   // the tight confident bar keeps labeled buttons out of the gate's
   // reach.
-  if (dominantShare >= 0.85 && bigJumpDensity < 0.08) {
+  if (dominantShare >= 0.85) {
     return { kind: "solid", confident: dominantShare >= 0.92 && transitionDensity < 0.02 };
-  }
-  if (bigJumpDensity >= 0.08) {
-    return { kind: "text", confident: bigJumpDensity >= 0.13 };
   }
   if (dominantShare < 0.5 && distinctColors >= 24) {
     return { kind: "image", confident: dominantShare < 0.4 && distinctColors >= 40 };
@@ -122,7 +116,6 @@ export function classifyRegion(
  */
 export function kindsCanPair(a?: ComponentKindInfo, b?: ComponentKindInfo): boolean {
   if (!a || !b || !a.confident || !b.confident) return true;
-  if (a.kind === b.kind) return true;
   const pair = new Set([a.kind, b.kind]);
   if (pair.has("solid") && (pair.has("text") || pair.has("image"))) return false;
   return true;

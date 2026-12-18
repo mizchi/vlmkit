@@ -1,6 +1,6 @@
-import { ok, strictEqual } from "node:assert";
+import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { describe, it } from "vite-plus/test";
-import { classifyRegion, kindsCanPair, type ComponentKindInfo } from "./component-classify.ts";
+import { classifyRegion, kindLabel, kindsCanPair, type ComponentKindInfo } from "./component-classify.ts";
 
 /** Build an RGBA buffer via a per-pixel color function. */
 function image(width: number, height: number, colorAt: (x: number, y: number) => [number, number, number]): Uint8Array {
@@ -21,6 +21,96 @@ function image(width: number, height: number, colorAt: (x: number, y: number) =>
 const full = (w: number, h: number) => ({ top: 0, left: 0, width: w, height: h });
 
 describe("classifyRegion", () => {
+  it("includes two-pixel rules on either axis but not a three-pixel square", () => {
+    const blank = image(5, 5, () => [0, 0, 0]);
+    for (const box of [full(2, 5), full(5, 2)]) {
+      deepStrictEqual(classifyRegion(blank, 5, box), { kind: "hairline", confident: true });
+    }
+    strictEqual(classifyRegion(blank, 5, full(3, 3)).kind, "solid");
+  });
+
+  it("preserves single-pixel ink strokes when the region exceeds the sampling budget", () => {
+    const data = image(400, 400, (x) => (x % 2 ? [255, 255, 255] : [0, 0, 0]));
+    deepStrictEqual(classifyRegion(data, 400, full(400, 400)), { kind: "text", confident: true });
+  });
+
+  it("samples a thin ink band in a wide strip without giving it a confident pairing veto", () => {
+    // The budget allows nine evenly spaced rows including both ends. Only row 6
+    // of the two ink rows falls on that grid, giving 1/9 hard edges.
+    const data = image(4800, 12, (x, y) => ((y === 5 || y === 6) && x % 2 ? [0, 0, 0] : [255, 255, 255]));
+    deepStrictEqual(classifyRegion(data, 4800, full(4800, 12)), { kind: "text", confident: false });
+  });
+
+  it("separates a solid label from a confident solid at 85% and 92% coverage", () => {
+    const block = (coverage: number) => {
+      const data = image(10, 10, (x, y) => [y * 10 + x < 100 - coverage ? 16 : 0, 0, 0]);
+      return classifyRegion(data, 10, full(10, 10));
+    };
+    deepStrictEqual(block(84), { kind: "mixed", confident: false });
+    deepStrictEqual(block(85), { kind: "solid", confident: false });
+    deepStrictEqual(block(91), { kind: "solid", confident: false });
+    deepStrictEqual(block(92), { kind: "solid", confident: true });
+  });
+
+  it("a second soft edge per 100 adjacent pairs removes solid confidence", () => {
+    const block = (second: boolean) => {
+      const data = image(101, 3, (x) => [0, x === 0 || (second && x === 100) ? 16 : 0, 0]);
+      return classifyRegion(data, 101, full(101, 3));
+    };
+    deepStrictEqual(block(false), { kind: "solid", confident: true });
+    deepStrictEqual(block(true), { kind: "solid", confident: false });
+  });
+
+  it("requires a jump greater than 48 in any one channel", () => {
+    for (const channel of [0, 1, 2]) {
+      const stripes = (jump: number) => {
+        const data = image(5, 4, (x) => {
+          const rgb: [number, number, number] = [0, 0, 0];
+          if (x % 2) rgb[channel] = jump;
+          return rgb;
+        });
+        return classifyRegion(data, 5, full(5, 4));
+      };
+      strictEqual(stripes(48).kind, "mixed");
+      deepStrictEqual(stripes(49), { kind: "text", confident: true });
+    }
+  });
+
+  it("uses 8 and 13 hard edges per 100 adjacent pairs for text and confidence", () => {
+    const strokes = (edges: number, split: boolean) => {
+      const data = image(101, 3, (x) => {
+        if (split && x >= 50) return [32, 0, 0];
+        return [x < edges && (edges - x) % 2 ? 64 : 0, 0, 0];
+      });
+      return classifyRegion(data, 101, full(101, 3));
+    };
+    strictEqual(strokes(7, false).kind, "solid");
+    strictEqual(strokes(7, true).kind, "mixed");
+    for (const split of [true, false]) {
+      deepStrictEqual(strokes(8, split), { kind: "text", confident: false });
+      deepStrictEqual(strokes(12, split), { kind: "text", confident: false });
+      deepStrictEqual(strokes(13, split), { kind: "text", confident: true });
+    }
+  });
+
+  it("requires both colour diversity and low dominance for an image", () => {
+    const swatches = (dominant: number, distinct: number) => {
+      // One hundred pixels, with RGB steps small enough to avoid hard edges.
+      const data = image(4, 25, (x, y) => {
+        const i = y * 4 + x;
+        const k = i < dominant ? 0 : 1 + ((i - dominant) % (distinct - 1));
+        return [(k % 4) * 16, ((k >> 2) % 4) * 16, (k >> 4) * 16];
+      });
+      return classifyRegion(data, 4, full(4, 25));
+    };
+    strictEqual(swatches(49, 23).kind, "mixed");
+    strictEqual(swatches(50, 24).kind, "mixed");
+    deepStrictEqual(swatches(49, 24), { kind: "image", confident: false });
+    deepStrictEqual(swatches(39, 39), { kind: "image", confident: false });
+    deepStrictEqual(swatches(40, 40), { kind: "image", confident: false });
+    deepStrictEqual(swatches(39, 40), { kind: "image", confident: true });
+  });
+
   it("classifies a 1px rule as hairline", () => {
     const data = image(100, 1, () => [200, 200, 200]);
     strictEqual(classifyRegion(data, 100, full(100, 1)).kind, "hairline");
@@ -87,6 +177,13 @@ describe("kindsCanPair", () => {
   it("allows same kinds and text vs image", () => {
     strictEqual(kindsCanPair(conf("solid"), conf("solid")), true);
     strictEqual(kindsCanPair(conf("text"), conf("image")), true);
+    strictEqual(kindsCanPair(conf("solid"), conf("hairline")), true);
+  });
+
+  it("labels uncertain kinds but leaves mixed and absent classifications unlabelled", () => {
+    strictEqual(kindLabel(unsure("image")), "[image]");
+    strictEqual(kindLabel(unsure("mixed")), "");
+    strictEqual(kindLabel(), "");
   });
 
   it("never gates unconfident or missing classifications", () => {
