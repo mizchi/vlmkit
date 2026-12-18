@@ -72,9 +72,13 @@ npx vlmkit check design http://localhost:3000/ \
 
 ## MCP server
 
-Connect a Streamable HTTP client to your hosted Kitesurf Worker at `/mcp` with
-`VLMKIT_MCP_TOKEN` as the bearer token. The Worker exposes deterministic tools
-including screenshots, responsive sweeps and Veriss. [Hosting and client setup](../packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · [Coverage](../packages/vlmkit-mcp/README.md#kitesurf-coverage-checklist)
+Connect a Streamable HTTP client directly to your hosted Kitesurf Worker's
+`/mcp` endpoint. Use `VLMKIT_MCP_TOKEN` as the bearer token. The Worker offers
+deterministic checks including screenshots, responsive sweeps and Veriss.
+Available tools depend on the Worker configuration. After connecting, use
+`tools/list` to see which tools the deployment exposes.
+
+[Hosting and client setup](../packages/vlmkit-mcp/README.md#connect-to-the-hosted-mcp) · [Coverage](../packages/vlmkit-mcp/README.md#kitesurf-coverage-checklist)
 
 ### Local MCP with Playwright
 
