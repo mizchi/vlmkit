@@ -29,7 +29,7 @@ export interface PersistenceRow<F> {
   tier: PersistenceTier;
   /** Every instant it was seen at, in sample order. */
   seenAtMs: number[];
-  /** First and last instant of its longest run of consecutive samples. */
+  /** The longest run by sample count in the reported tier. Ties keep the first run. */
   run: { fromMs: number; toMs: number; samples: number };
 }
 
@@ -68,23 +68,25 @@ export function tierByPersistence<F>(
   });
   const rows: PersistenceRow<F>[] = [];
   for (const [key, { finding, indices }] of byKey) {
-    let best = { from: indices[0]!, to: indices[0]! };
-    let from = indices[0]!;
-    for (let i = 1; i <= indices.length; i++) {
-      if (i < indices.length && indices[i] === indices[i - 1]! + 1) continue;
-      const to = indices[i - 1]!;
-      if (to - from > best.to - best.from) best = { from, to };
-      if (i < indices.length) from = indices[i]!;
+    const seenAtMs = indices.map((i) => samples[i]!.atMs);
+    let tier: PersistenceTier = "transient";
+    let run: PersistenceRow<F>["run"] | undefined;
+    let start = 0;
+    for (const [end, index] of indices.entries()) {
+      if (indices[end + 1] === index + 1) continue;
+      const fromMs = seenAtMs[start]!;
+      const toMs = seenAtMs[end]!;
+      const count = end - start + 1;
+      start = end + 1;
+
+      // Uneven sampling can put more samples in a brief burst than in a sustained defect.
+      const candidate: PersistenceTier = count >= minHeld && toMs - fromMs >= minHeldMs ? "held" : "transient";
+      if (!run || (candidate === tier ? count > run.samples : candidate === "held")) {
+        tier = candidate;
+        run = { fromMs, toMs, samples: count };
+      }
     }
-    const runSamples = best.to - best.from + 1;
-    const spanMs = samples[best.to]!.atMs - samples[best.from]!.atMs;
-    rows.push({
-      key,
-      finding,
-      tier: runSamples >= minHeld && spanMs >= minHeldMs ? "held" : "transient",
-      seenAtMs: indices.map((i) => samples[i]!.atMs),
-      run: { fromMs: samples[best.from]!.atMs, toMs: samples[best.to]!.atMs, samples: runSamples },
-    });
+    rows.push({ key, finding, tier, seenAtMs, run: run! });
   }
   return rows.sort((a, b) => a.run.fromMs - b.run.fromMs || a.key.localeCompare(b.key));
 }
@@ -103,9 +105,10 @@ export function timelineInstants(
   const max = Math.max(2, options.maxInstants ?? 12);
   const set = new Set<number>([0]);
   for (const a of animations) {
-    if (a.durationMs <= 0) continue;
     const span = a.durationMs * (a.iterations === null ? 1 : Math.min(a.iterations, 3));
-    for (const t of [a.startMs, a.startMs + span / 2, a.startMs + span - 1]) {
+    if (span <= 0) continue;
+    const end = a.startMs + Math.max(0, span - 1);
+    for (const t of [a.startMs, a.startMs + span / 2, end]) {
       if (t >= 0 && t <= cap) set.add(Math.round(t));
     }
   }

@@ -36,7 +36,7 @@ export interface PerRankGeometry {
 }
 
 export interface FindGeometryMismatchesOptions {
-  /** Minimum |baseline.spread − variant.spread| (px) to flag as a mismatch. */
+  /** Minimum spread difference (px) to flag. Zero reports any nonzero difference. */
   minSpreadDelta?: number;
 }
 
@@ -50,8 +50,6 @@ export function buildGeometryProfiles(
   perViewport: Array<{ viewport: string; matches: MatchedBbox[] }>,
   options: FindGeometryMismatchesOptions = {},
 ): PerRankGeometry[] {
-  if (perViewport.length === 0) return [];
-
   const minSpreadDelta = options.minSpreadDelta ?? DEFAULT_MIN_SPREAD_DELTA;
   // Aggregate by rank.
   const byRank = new Map<number, PerRankGeometry>();
@@ -85,27 +83,24 @@ export function buildGeometryProfiles(
     }
   }
 
+  // Each rank was inserted with at least one matched pair.
+  const range = (values: number[]) => Math.max(...values) - Math.min(...values);
+  const spread = (boxes: PerRankGeometry["baselineByViewport"]) => ({
+    width: range(boxes.map((b) => b.width)),
+    height: range(boxes.map((b) => b.height)),
+  });
   for (const entry of byRank.values()) {
-    const bw = entry.baselineByViewport.map((b) => b.width);
-    const bh = entry.baselineByViewport.map((b) => b.height);
-    const vw = entry.variantByViewport.map((v) => v.width);
-    const vh = entry.variantByViewport.map((v) => v.height);
-    entry.baselineSpread = {
-      width: bw.length ? Math.max(...bw) - Math.min(...bw) : 0,
-      height: bh.length ? Math.max(...bh) - Math.min(...bh) : 0,
-    };
-    entry.variantSpread = {
-      width: vw.length ? Math.max(...vw) - Math.min(...vw) : 0,
-      height: vh.length ? Math.max(...vh) - Math.min(...vh) : 0,
-    };
+    entry.baselineSpread = spread(entry.baselineByViewport);
+    entry.variantSpread = spread(entry.variantByViewport);
 
     // Flag the larger of the two axis mismatches.
     const wDelta = Math.abs(entry.baselineSpread.width - entry.variantSpread.width);
     const hDelta = Math.abs(entry.baselineSpread.height - entry.variantSpread.height);
-    if (Math.max(wDelta, hDelta) >= minSpreadDelta) {
+    const delta = Math.max(wDelta, hDelta);
+    if (delta > 0 && delta >= minSpreadDelta) {
       const axis: "width" | "height" = wDelta >= hDelta ? "width" : "height";
-      const baselineS = axis === "width" ? entry.baselineSpread.width : entry.baselineSpread.height;
-      const variantS = axis === "width" ? entry.variantSpread.width : entry.variantSpread.height;
+      const baselineS = entry.baselineSpread[axis];
+      const variantS = entry.variantSpread[axis];
       let interpretation: string;
       if (baselineS > variantS) {
         interpretation =

@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "paths": {
+      "@mizchi/vlmkit-core/*.ts": ["./packages/vlmkit-core/src/*.ts"],
+      "@mizchi/vlmkit-judge/*.ts": ["./packages/vlmkit-judge/src/*.ts"]
+    }
+  },
+  "include": [
+    "packages/vlmkit-ai/src/zoom-geometry.ts",
+    "packages/vlmkit-core/src/computed-style-diff.ts",
+    "packages/vlmkit-core/src/diff-regions.ts",
+    "packages/vlmkit-core/src/navigation-redirect.ts",
+    "packages/vlmkit-core/src/plugin/rule-tier.ts",
+    "packages/vlmkit-core/src/rect-overlap.ts",
+    "packages/vlmkit-judge/src/color.ts",
+    "packages/vlmkit-judge/src/css-static.ts",
+    "packages/vlmkit-judge/src/edge-noise.ts",
+    "packages/vlmkit-judge/src/mobile.ts",
+    "packages/vlmkit-judge/src/persistence.ts",
+    "packages/vlmkit-markup/src/component/component-classify.ts",
+    "packages/vlmkit-markup/src/component/component-geometry.ts",
+    "packages/vlmkit-markup/src/style/palette-diff.ts",
+    "src/vrt/policy.ts"
+  ]
+}

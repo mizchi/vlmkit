@@ -18,9 +18,8 @@
  * users to ignore the warning.
  */
 
-function normalizePath(pathname: string): string {
-  const p = pathname.replace(/\/+$/, "");
-  return p === "" ? "/" : p;
+function pageKey(url: URL): string {
+  return url.host.replace(/^www\./, "") + url.pathname.replace(/\/+$/, "");
 }
 
 /**
@@ -29,7 +28,6 @@ function normalizePath(pathname: string): string {
  * caller intended (or when either URL is unparseable / not http(s)).
  */
 export function describeRedirect(requested: string, final: string): string | null {
-  if (!requested || !final || requested === final) return null;
   let a: URL, b: URL;
   try {
     a = new URL(requested);
@@ -37,14 +35,12 @@ export function describeRedirect(requested: string, final: string): string | nul
   } catch {
     return null; // file:// paths and malformed inputs: nothing useful to say
   }
-  if (a.protocol !== "http:" && a.protocol !== "https:") return null;
+  for (const url of [a, b]) {
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  }
+  if (pageKey(a) === pageKey(b)) return null;
 
-  const hostA = a.hostname.replace(/^www\./, "");
-  const hostB = b.hostname.replace(/^www\./, "");
-  const samePath = normalizePath(a.pathname) === normalizePath(b.pathname);
-  if (samePath && hostA === hostB) return null; // scheme/slash/www only
-
-  const looksLikeAuth = /login|signin|sign-in|auth|sso|account\/login/i.test(b.pathname);
+  const looksLikeAuth = /\b(login|sign-?in|auth|authentication|authorize|oauth2?|sso)\b/i.test(b.pathname);
   const hint = looksLikeAuth
     ? // The hint used to end "vlmkit cannot inject a session", which stopped being
       // true the day `--storage-state` landed. A hint that denies a feature the

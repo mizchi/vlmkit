@@ -56,9 +56,10 @@ export function ruleViewFrom(
   settings: Readonly<Record<string, RuleTier>>,
   fallback: FindingSeverity = "warn",
 ): RuleView {
+  const setting = (ruleId: string) => (Object.hasOwn(settings, ruleId) ? settings[ruleId] : undefined);
   return {
-    setting: (ruleId) => settings[ruleId],
-    effective: (ruleId) => settings[ruleId] ?? fallback,
+    setting,
+    effective: (ruleId) => setting(ruleId) ?? fallback,
   };
 }
 

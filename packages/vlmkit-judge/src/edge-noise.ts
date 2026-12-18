@@ -25,52 +25,44 @@ export function edgeOnlyDelta(
   const h = y1 - y0;
   if (w <= 0 || h <= 0) return { max: 0, edgeOnly: false };
   let max = 0;
+  let rawMax = 0;
   let signed = 0;
   let abs = 0;
-  // Luminance difference per pixel, then a summed-area table for the 5x5 average.
-  const d = new Float64Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = ((y + y0) * baseline.width + x + x0) * 4;
-      const j = ((y + y0) * current.width + x + x0) * 4;
-      let lb = 0;
-      let lc = 0;
-      for (let k = 0; k < 3; k++) {
-        const a = baseline.data[i + k]!;
-        const b = current.data[j + k]!;
-        const dd = Math.abs(a - b);
-        if (dd > max) max = dd;
-        lb += a;
-        lc += b;
-      }
-      const v = (lc - lb) / 3;
-      d[y * w + x] = v;
-      signed += v;
-      abs += Math.abs(v);
-    }
-  }
-  if (abs === 0) return { max, edgeOnly: false };
-  const sat = new Float64Array((w + 1) * (h + 1));
+  // Work in RGB sums. The common factor of three cancels in both ratios.
+  // Using integers keeps pixels on the decision boundaries from rounding across them.
+  const stride = w + 1;
+  const sat = new Float64Array(stride * (h + 1));
   for (let y = 0; y < h; y++) {
     let row = 0;
     for (let x = 0; x < w; x++) {
-      row += d[y * w + x]!;
-      sat[(y + 1) * (w + 1) + x + 1] = sat[y * (w + 1) + x + 1]! + row;
+      const i = ((y + y0) * baseline.width + x + x0) * 4;
+      const j = ((y + y0) * current.width + x + x0) * 4;
+      let delta = 0;
+      for (let k = 0; k < 3; k++) {
+        const channel = current.data[j + k]! - baseline.data[i + k]!;
+        max = Math.max(max, Math.abs(channel));
+        delta += channel;
+      }
+      rawMax = Math.max(rawMax, Math.abs(delta));
+      signed += delta;
+      abs += Math.abs(delta);
+      row += delta;
+      sat[(y + 1) * stride + x + 1] = sat[y * stride + x + 1]! + row;
     }
   }
-  let rawMax = 0;
-  let blurMax = 0;
+  if (abs === 0 || Math.abs(signed) / abs >= 0.5) return { max, edgeOnly: false };
+
+  // Test the clipped 5x5 average against the raw peak with a single division.
   for (let y = 0; y < h; y++) {
+    const ay = Math.max(0, y - 2);
+    const by = Math.min(h, y + 3);
     for (let x = 0; x < w; x++) {
-      rawMax = Math.max(rawMax, Math.abs(d[y * w + x]!));
       const ax = Math.max(0, x - 2);
-      const ay = Math.max(0, y - 2);
       const bx = Math.min(w, x + 3);
-      const by = Math.min(h, y + 3);
-      const sum = sat[by * (w + 1) + bx]! - sat[ay * (w + 1) + bx]! - sat[by * (w + 1) + ax]! + sat[ay * (w + 1) + ax]!;
-      blurMax = Math.max(blurMax, Math.abs(sum / ((bx - ax) * (by - ay))));
+      const sum = sat[by * stride + bx]! - sat[ay * stride + bx]! - sat[by * stride + ax]! + sat[ay * stride + ax]!;
+      const area = (bx - ax) * (by - ay);
+      if (Math.abs(sum) / (area * rawMax) >= 0.4) return { max, edgeOnly: false };
     }
   }
-  const edgeOnly = rawMax > 0 && blurMax / rawMax < 0.4 && Math.abs(signed) / abs < 0.5;
-  return { max, edgeOnly };
+  return { max, edgeOnly: true };
 }

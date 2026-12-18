@@ -19,9 +19,11 @@ describe("css-static: veriss's findings in check css", () => {
     // Layout and accessibility are other gates' questions.
     assert.equal(staticRule("E_LAYOUT_PAGE_OVERFLOW"), null);
     assert.equal(staticRule("W_A11Y_HEADING_ORDER"), null);
+    assert.equal(staticRule("UNKNOWN_W_CSS_COLOR_INVALID"), null);
   });
 
   it("a line of the joined CSS is put back in its sheet", () => {
+    assert.equal(locateLine(0, sheets), null);
     assert.deepEqual(locateLine(3, sheets), { sheet: "intact.css", line: 3 });
     // Joined with one newline: line 6 is the second sheet's first line, which sits at line 9 of page.html.
     assert.deepEqual(locateLine(6, sheets), { sheet: "<style> in page.html", line: 9 });
@@ -53,6 +55,54 @@ describe("css-static: veriss's findings in check css", () => {
     assert.equal(out.length, 1);
     assert.equal(out[0]!.rule, "dropped-declaration");
     assert.match(out[0]!.message, /veriss agrees \(W_CSS_COLOR_INVALID\)/);
+  });
+
+  it("lists each agreeing code once and leaves the original finding untouched", () => {
+    const finding = own({});
+    const second = w({ code: "W_CSS_VALUE_INVALID" });
+    const out = mergeStaticFindings([finding], [w({}), second, w({}), w({ code: "W_A11Y_HEADING_ORDER" })], sheets);
+    assert.deepEqual(finding, own({}));
+    assert.deepEqual(out, [
+      {
+        ...finding,
+        message: finding.message + " — veriss agrees (W_CSS_COLOR_INVALID, W_CSS_VALUE_INVALID)",
+      },
+    ]);
+  });
+
+  it("keeps distinct lines, properties and warning codes, dropping repeated declarations", () => {
+    const out = mergeStaticFindings(
+      [],
+      [w({}), w({}), w({ line: 14 }), w({ property: "background" }), w({ code: "W_CSS_VALUE_INVALID" })],
+      sheets,
+    );
+    assert.deepEqual(
+      out.map((f) => [f.line, f.selector, f.property]),
+      [
+        [16, ".button", "color"],
+        [17, ".button", "color"],
+        [16, ".button", "background"],
+        [16, ".button", "color"],
+      ],
+    );
+    assert.match(out[3]!.message, /^\[W_CSS_VALUE_INVALID\]/);
+  });
+
+  it("keeps the boundary between the selector and property in a declaration key", () => {
+    const warnings = [w({ selector: ".a", property: "border-color" }), w({ selector: ".aborder-", property: "color" })];
+    assert.equal(mergeStaticFindings([], warnings, sheets).length, 2);
+  });
+
+  it("has a location fallback without inventing a line, selector or property", () => {
+    const out = mergeStaticFindings([], [{ code: "W_CSS_MEDIA_NEVER", message: "unreachable" }], sheets);
+    assert.deepEqual(out, [
+      {
+        rule: "static-css",
+        severity: "warn",
+        sheet: "stylesheet",
+        message: "[W_CSS_MEDIA_NEVER] unreachable (stylesheet) — veriss, judged at every width from 320 to 1920px",
+      },
+    ]);
   });
 
   it("two rules on one (minified) line are two declarations: neither absorbs the other", () => {

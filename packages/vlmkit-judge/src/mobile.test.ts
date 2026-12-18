@@ -11,6 +11,26 @@ import {
 } from "./mobile.ts";
 
 describe("viewport meta", () => {
+  it("ignores empty directives and preserves equals signs within a value", () => {
+    assert.deepEqual(parseViewportMeta(null), { content: null, directives: {} });
+    assert.deepEqual(parseViewportMeta(" ; WIDTH = Device-Width , extra=a=b; ").directives, {
+      width: "device-width",
+      extra: "a=b",
+    });
+  });
+
+  it("allows 200% zoom and recognises only whole zero values as disabling zoom", () => {
+    assert.equal(zoomBlocked(parseViewportMeta("maximum-scale=2")), null);
+    assert.match(zoomBlocked(parseViewportMeta("user-scalable=0.00"))!, /turns pinch-zoom off/);
+    for (const value of ["10", "0.5"]) assert.equal(zoomBlocked(parseViewportMeta(`user-scalable=${value}`)), null);
+  });
+
+  it("ignores an empty maximum-scale instead of reporting a zero zoom limit", () => {
+    for (const content of ["maximum-scale", "width=device-width, maximum-scale=  ", "maximum-scale=unknown"]) {
+      assert.equal(zoomBlocked(parseViewportMeta(content)), null, content);
+    }
+  });
+
   it("reads directives as browsers do, and finds zoom turned off or capped", () => {
     const m = parseViewportMeta("width=device-width; initial-scale=1, User-Scalable=NO");
     assert.equal(m.directives["user-scalable"], "no");
@@ -25,6 +45,7 @@ describe("viewport meta", () => {
     assert.equal(coversSafeArea(parseViewportMeta("width=device-width, viewport-fit=cover")), true);
     assert.equal(coversSafeArea(parseViewportMeta("width=device-width")), false);
     assert.equal(keyboardMode(parseViewportMeta("interactive-widget=resizes-content")), "resizes-content");
+    assert.equal(keyboardMode(parseViewportMeta("interactive-widget=overlays-content")), "overlays-content");
     assert.equal(keyboardMode(parseViewportMeta("width=device-width")), "resizes-visual");
   });
 });
@@ -51,6 +72,22 @@ describe("swipeLanding", () => {
       true,
     );
   });
+  it("allows two pixels at either scroll limit and at a card's trailing edge", () => {
+    const scroller = { clientWidth: 390, maxScroll: 780, items: [{ left: 88, width: 300 }] };
+    for (const scrollLeft of [2, 778]) {
+      assert.deepEqual(swipeLanding({ ...scroller, scrollLeft }), { aligned: true, offBy: 0 });
+    }
+    assert.deepEqual(swipeLanding({ ...scroller, scrollLeft: 300 }), { aligned: true, offBy: 2 });
+    assert.deepEqual(swipeLanding({ ...scroller, scrollLeft: 300, items: [] }), { aligned: false, offBy: 0 });
+  });
+
+  it("recognises two half-width cards and uses the median for mixed widths", () => {
+    assert.equal(isCarousel(390, [195, 195]), true);
+    assert.equal(isCarousel(390, [300, 80, 320]), true);
+    assert.equal(isCarousel(390, [80, 194, 390]), false);
+    assert.equal(isCarousel(0, [300, 300]), false);
+  });
+
   it("a carousel's items are at least half its width; chips are not one", () => {
     assert.equal(isCarousel(390, [390, 390, 390]), true);
     assert.equal(isCarousel(390, [80, 90, 70, 100, 85]), false);

@@ -183,6 +183,7 @@ async function main() {
           name: "vlmkit-packed-standalone-consumer",
           private: true,
           type: "module",
+          packageManager: rootManifest.packageManager,
           dependencies: { [rootManifest.name]: standaloneTarballReference },
         },
         null,
@@ -205,6 +206,7 @@ async function main() {
           name: "vlmkit-packed-markup-loop-consumer",
           private: true,
           type: "module",
+          packageManager: rootManifest.packageManager,
           dependencies: {
             "@playwright/test": consumerPlaywrightVersion,
             [rootManifest.name]: rootTarballReference,

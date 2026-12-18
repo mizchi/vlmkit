@@ -18,7 +18,7 @@ export function parseViewportMeta(content: string | null): ViewportMeta {
   const directives: Record<string, string> = {};
   for (const part of (content ?? "").split(/[,;]/)) {
     const [name, ...rest] = part.split("=");
-    const key = name?.trim().toLowerCase();
+    const key = name.trim().toLowerCase();
     if (key) directives[key] = rest.join("=").trim().toLowerCase();
   }
   return { content, directives };
@@ -34,7 +34,7 @@ export function zoomBlocked(meta: ViewportMeta): string | null {
   if (scalable !== undefined && /^(no|0(\.0*)?)$/.test(scalable))
     return `user-scalable=${scalable} turns pinch-zoom off`;
   const max = meta.directives["maximum-scale"];
-  if (max !== undefined) {
+  if (max) {
     const value = Number(max);
     if (Number.isFinite(value) && value < 2) return `maximum-scale=${max} caps zoom below the 200% WCAG 1.4.4 asks for`;
   }

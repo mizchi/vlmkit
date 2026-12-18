@@ -2208,7 +2208,7 @@ and `vitest` to the copies Vite+ bundles; bump them together with `vite-plus`: t
 `npm view vite-plus@<version> dependencies.vite`, the `vitest` pin is `pnpm exec vp toolchain vitest`
 after the install. Things to know before changing it:
 
-- **The toolchain is mise + Vite+, not Nix** (since 2026-11-27). `mise.toml` pins node 24, pnpm 10,
+- **The toolchain uses mise and Vite+.** `mise.toml` pins node 24, pnpm 12,
   pkspec, pkfire (`pkf`), pkl, apm and ast-grep; `mise install` gives all of them. There is no
   `.envrc` / direnv: mise's `[env]` loads `.env.local` (the API keys). CI gets Node.js and
   pnpm from `voidzero-dev/setup-vp` (pinned by SHA; `node-version: 24`, pnpm from `packageManager`),
@@ -2232,10 +2232,10 @@ after the install. Things to know before changing it:
   `vp pack --filter .` (the three configs whose cwd is the root), and each package's own `build`
   is `vp pack --filter @mizchi/<name>`. `vp pack` has no `--config`, so all twelve builds live in
   that one `pack` list.
-- **pnpm stays 10.** `vp migrate` pins pnpm 12 through `devEngines`, even with
-  `VP_PACKAGE_MANAGER=pnpm@10…` set. It also runs Oxfmt over every file it rewrites, which turned an
-  import rename into 24,568 changed lines. The migration was redone by hand for that reason. Never
-  run `vp migrate` on this repository to "update" Vite+: bump the versions instead.
+- **Keep the exact pnpm 12 version in `package.json#packageManager` and `mise.toml` in sync.**
+  Run `pnpm install --frozen-lockfile` to verify the lockfile. The packed workspace smoke test
+  writes overrides to the consumer's `pnpm-workspace.yaml` so transitive imports use the same
+  local tarballs. Update Vite+ by hand. `vp migrate` reformats every file it rewrites.
 - **Formatting is enforced: run `pnpm fmt` before committing.** The `format` workflow runs `pnpm fmt:check`
   (`vp fmt --check`) on every PR and fails on any file Oxfmt would change. The scope is TS/JS only.
   `fmt.ignorePatterns` in vite.config.ts leaves out Markdown, JSON, HTML, CSS, YAML, the browser
@@ -2249,6 +2249,11 @@ after the install. Things to know before changing it:
   folding, and the declarations only by inline `export` instead of a trailing export list.
 
 Run tests for a single package: `pnpm --filter @mizchi/vlmkit-core test`. From repo root, `pnpm test` runs all. **Editing a `packages/*/src` file and then running the CLI shows the OLD behavior**: `@mizchi/vlmkit-*` resolves through `exports` to `dist/*.mjs`, so `pnpm build` has to run in between (and never pipe its output to `head` — SIGPIPE leaves a half-deleted `dist/`).
+
+Run `pnpm test:mutation` for pure calculations or add `--since origin/main` to check changed code and tests.
+`tsconfig.mutation.json` lists the source files. Each runs with its adjacent `.test.ts` and needs no build,
+browser or API key. See the [mutation testing report](../docs/reports/2026-12-19-mutator.md) for scope,
+timings and how to review an undetected change.
 
 The `vlmkit-markup` markup-core tests build MoonBit sources on demand and need the `moon` CLI. The module file is `moon.mod`, not `moon.mod.json`: CI installs the latest `moon`, and a release between 2026-10-11 and 2026-10-12 refuses the JSON form (`moon fmt` migrates it, but also reformats every `.mbt`; take only the `moon.mod` it writes). If tests fail with `spawnSync moon ENOENT`, add it to PATH first (it is often installed but not on PATH in sandboxes): `export PATH="$HOME/.moon/bin:$PATH"`. If it is not installed at all: `curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash`. Without it ~138 tests fail on the toolchain rather than on anything real, so install it before trusting a red suite.
 

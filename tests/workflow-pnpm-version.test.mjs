@@ -6,6 +6,13 @@ import { join } from "node:path";
 const repoRoot = join(import.meta.dirname, "..");
 const workflowsDir = join(repoRoot, ".github", "workflows");
 
+test("mise and CI install the same pnpm release", async () => {
+  const { packageManager } = JSON.parse(await readFile(join(repoRoot, "package.json"), "utf8"));
+  const mise = await readFile(join(repoRoot, "mise.toml"), "utf8");
+  const version = mise.match(/^pnpm\s*=\s*"([^"]+)"/m)?.[1];
+  assert.equal(`pnpm@${version}`, packageManager);
+});
+
 /**
  * package.json names pnpm's version (`packageManager`). `pnpm/action-setup` refuses to run when a
  * workflow names one too ("Multiple versions of pnpm specified"), and the only workflow left on it,

@@ -26,6 +26,15 @@ describe("ruleTier", () => {
 });
 
 describe("ruleViewFrom", () => {
+  it("only treats own properties as explicit settings", () => {
+    const view = ruleViewFrom({ constructor: "off" } as const, "info");
+    assert.equal(view.setting("constructor"), "off");
+    assert.equal(view.effective("constructor"), "off");
+    assert.equal(view.setting("toString"), undefined);
+    assert.equal(view.effective("toString"), "info");
+    assert.equal(ruleTier(view, "toString", "warn"), "warn");
+  });
+
   it("separates 'nobody set this' from 'set to the same value the table has'", () => {
     const view = ruleViewFrom({ set: "warn" });
     assert.equal(view.setting("set"), "warn");

@@ -30,7 +30,7 @@ describe("diffComputedStyles", () => {
     // padding-right, gap, padding, border-radius. All counts are 1
     // here, so order falls back to alphabetical.
     assert.equal(r.byProperty.length, 5);
-    const properties = r.byProperty.map((p) => p.property).sort();
+    const properties = r.byProperty.map((p) => p.property);
     assert.deepEqual(properties, ["border-radius", "gap", "padding", "padding-left", "padding-right"]);
   });
 
@@ -48,10 +48,30 @@ describe("diffComputedStyles", () => {
     assert.deepEqual(r.selectorsOnlyInVariant, [".luna-extra"]);
   });
 
-  it("returns empty result on null/empty input", () => {
-    const r = diffComputedStyles({} as ComputedStyleSnapshot, {} as ComputedStyleSnapshot);
-    assert.equal(r.totalDiffs, 0);
-    assert.equal(r.entries.length, 0);
+  it("a missing snapshot returns an independent empty report", () => {
+    const empty = diffComputedStyles({}, {});
+    const missing = diffComputedStyles(null, A);
+    assert.deepEqual(missing, empty);
+    missing.selectorsOnlyInBaseline.push(".edited");
+    assert.deepEqual(diffComputedStyles(B, null), empty);
+  });
+
+  it("counts new properties on shared selectors and keeps removed selectors separate", () => {
+    const r = diffComputedStyles(
+      { ".gone": { color: "red" }, ".z": {}, ".b": {}, ".a": {} },
+      { ".z": { color: "red" }, ".b": { gap: "10px", color: "blue" }, ".a": { gap: "1px" } },
+    );
+    assert.deepEqual(r.selectorsOnlyInBaseline, [".gone"]);
+    assert.deepEqual(r.entries[0], { selector: ".z", property: "color", baseline: "", variant: "red" });
+    assert.deepEqual(r.bySelector, [
+      { selector: ".b", count: 2 },
+      { selector: ".a", count: 1 },
+      { selector: ".z", count: 1 },
+    ]);
+    assert.deepEqual(r.byProperty, [
+      { property: "color", count: 2 },
+      { property: "gap", count: 2 },
+    ]);
   });
 
   it("treats missing property as empty string", () => {
@@ -89,10 +109,34 @@ describe("aggregateCsdByViewport", () => {
     ]);
     // .btn padding differs on both → universal
     // .card gap differs only on desktop → breakpoint-gated
-    assert.deepEqual(r.universalPairs.sort(), [".btn|padding"]);
-    assert.deepEqual(r.breakpointGatedPairs.sort(), [".card|gap"]);
+    assert.deepEqual(r.universalPairs, [".btn|padding"]);
+    assert.deepEqual(r.breakpointGatedPairs, [".card|gap"]);
     assert.equal(r.totalDiffs, 3); // mobile (.btn) + desktop (.btn + .card)
     assert.equal(r.byViewport.length, 2);
+  });
+
+  it("orders pairs by coverage, selector and property while samples keep capture order", () => {
+    const baseline = { ".z": {}, ".a": {} };
+    const r = aggregateCsdByViewport([
+      {
+        viewport: "phone",
+        result: diffComputedStyles(baseline, {
+          ".z": { gap: "8px", width: "50px" },
+          ".a": { padding: "1px", color: "red" },
+        }),
+      },
+      { viewport: "desktop", result: diffComputedStyles(baseline, { ".z": { width: "90px" } }) },
+    ]);
+    assert.deepEqual(r.breakpointGatedPairs, [".a|color", ".a|padding", ".z|gap"]);
+    assert.deepEqual(r.bySelectorProperty[0], {
+      selector: ".z",
+      property: "width",
+      viewports: ["phone", "desktop"],
+      samples: [
+        { viewport: "phone", baseline: "", variant: "50px" },
+        { viewport: "desktop", baseline: "", variant: "90px" },
+      ],
+    });
   });
 
   it("samples carry per-viewport baseline + variant values for breakpoint-gated rows", () => {
