@@ -111,6 +111,18 @@ describe("determineSnapshotExitCode", () => {
     assert.match(result.reasons[0] ?? "", /max diff ratio/i);
   });
 
+  it("still fails on any difference when both policies are enabled", () => {
+    const result = determineSnapshotExitCode(
+      [{ label: "home", viewport: "desktop", isNew: false, diffRatio: 0.0008 }],
+      {
+        failOnDiff: true,
+        maxDiffRatio: 0.01,
+      },
+    );
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.reasons, ["Diff detected while --fail-on-diff is enabled"]);
+  });
+
   it("accepts ratios up to the configured threshold", () => {
     const result = determineSnapshotExitCode([{ label: "home", viewport: "desktop", isNew: false, diffRatio: 0.01 }], {
       maxDiffRatio: 0.01,
@@ -146,6 +158,13 @@ describe("parseSnapshotConfig", () => {
 });
 
 describe("parseSnapshotCliArgs", () => {
+  it("resolves local capture and stability inputs relative to the same cwd as the output", () => {
+    for (const mode of [[], ["stability"]]) {
+      const parsed = parseSnapshotCliArgs([...mode, "snapshot.test.ts"], {}, import.meta.dirname);
+      assert.deepEqual(parsed.urls, [import.meta.url]);
+    }
+  });
+
   it("uses config routes when URLs are omitted", () => {
     const options = parseSnapshotCliArgs([], {
       baseUrl: "http://localhost:3000",

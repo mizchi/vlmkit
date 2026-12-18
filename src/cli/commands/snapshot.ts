@@ -2,12 +2,7 @@ import { existsSync } from "node:fs";
 import { UsageError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
-
-export interface SnapshotFailureOptions {
-  failOnDiff?: boolean;
-  failOnNewBaseline?: boolean;
-  maxDiffRatio?: number;
-}
+import { snapshotFailures, type SnapshotFailureOptions, type SnapshotSummaryEntry } from "../../vrt/snapshot/policy.ts";
 
 /**
  * Accept local file paths as snapshot sources: `vlmkit snapshot page.html`
@@ -17,21 +12,15 @@ export interface SnapshotFailureOptions {
  * non-URL that is not an existing file is also passed through so the
  * browser error names the original input.
  */
-export function toSnapshotUrl(source: string): string {
-  if (/^(https?|file):\/\//i.test(source)) return source;
-  return existsSync(source) ? pathToFileURL(resolvePath(source)).href : source;
+export function toSnapshotUrl(source: string, cwd = process.cwd()): string {
+  if (!source || /^(https?|file):\/\//i.test(source)) return source;
+  const path = resolvePath(cwd, source);
+  return existsSync(path) ? pathToFileURL(path).href : source;
 }
 
 export interface SnapshotFailureResult {
   exitCode: number;
   reasons: string[];
-}
-
-export interface SnapshotSummaryEntry {
-  label: string;
-  viewport: string;
-  isNew: boolean;
-  diffRatio?: number;
 }
 
 export interface SnapshotRouteConfig {
@@ -380,7 +369,7 @@ export function parseSnapshotCliArgs(
 
     return {
       mode: "stability",
-      urls: configuredStabilityUrls.map(toSnapshotUrl),
+      urls: configuredStabilityUrls.map((source) => toSnapshotUrl(source, cwd)),
       labels: stabilityLabels,
       outputDir,
       threshold,
@@ -490,7 +479,7 @@ export function parseSnapshotCliArgs(
 
   return {
     mode: "capture",
-    urls: configuredUrls.map(toSnapshotUrl),
+    urls: configuredUrls.map((source) => toSnapshotUrl(source, cwd)),
     labels,
     outputDir,
     threshold,
@@ -506,24 +495,16 @@ export function determineSnapshotExitCode(
   results: SnapshotSummaryEntry[],
   options: SnapshotFailureOptions,
 ): SnapshotFailureResult {
-  const reasons: string[] = [];
-
-  if (options.failOnNewBaseline && results.some((result) => result.isNew)) {
-    reasons.push("New baseline detected while --fail-on-new-baseline is enabled");
-  }
-
-  if (options.failOnDiff && results.some((result) => !result.isNew && (result.diffRatio ?? 0) > 0)) {
-    reasons.push("Diff detected while --fail-on-diff is enabled");
-  }
-
-  if (options.maxDiffRatio !== undefined) {
-    const exceeded = results.find((result) => !result.isNew && (result.diffRatio ?? 0) > options.maxDiffRatio!);
-    if (exceeded) {
-      reasons.push(
-        `Max diff ratio exceeded: ${exceeded.label} ${exceeded.viewport} is ${((exceeded.diffRatio ?? 0) * 100).toFixed(2)}%`,
-      );
+  const reasons = snapshotFailures(results, options).map((failure) => {
+    switch (failure.kind) {
+      case "new-baseline":
+        return "New baseline detected while --fail-on-new-baseline is enabled";
+      case "diff":
+        return "Diff detected while --fail-on-diff is enabled";
+      case "ratio":
+        return `Max diff ratio exceeded: ${failure.label} ${failure.viewport} is ${(failure.ratio * 100).toFixed(2)}%`;
     }
-  }
+  });
 
   return {
     exitCode: reasons.length > 0 ? 1 : 0,
