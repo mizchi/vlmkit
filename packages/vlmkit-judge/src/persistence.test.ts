@@ -43,6 +43,25 @@ test("the longest run is the one reported", () => {
   assert.deepEqual(rows[0]!.run, { fromMs: 3, toMs: 5, samples: 3 });
 });
 
+test("a dense burst cannot hide a separate run that persisted for 200ms", () => {
+  const rows = tierByPersistence([at(0, "a"), at(10, "a"), at(20, "a"), at(50), at(100, "a"), at(300, "a")]);
+  assert.deepEqual(rows, [
+    {
+      key: "a",
+      finding: "a@0",
+      tier: "held",
+      seenAtMs: [0, 10, 20, 100, 300],
+      run: { fromMs: 100, toMs: 300, samples: 2 },
+    },
+  ]);
+});
+
+test("the duration and sample requirements must hold during the same run", () => {
+  const samples = [at(0, "a"), at(200, "a"), at(250), at(300, "a"), at(310, "a"), at(320, "a")];
+  assert.equal(tierByPersistence(samples, new Set(), { minHeldSamples: 3 })[0]!.tier, "transient");
+  assert.deepEqual(tierByPersistence(samples)[0]!.run, { fromMs: 0, toMs: 200, samples: 2 });
+});
+
 test("ties keep the first longest run and rows sort by run start, then key", () => {
   const rows = tierByPersistence([
     at(0, "z"),
@@ -102,6 +121,19 @@ test("timelineInstants sorts in-range samples, ignores zero duration and caps re
     { startMs: -40, durationMs: 100, iterations: 1 },
   ];
   assert.deepEqual(timelineInstants(animations, { capMs: 399 }), [0, 10, 59, 100, 250, 399]);
+});
+
+test("timelineInstants skips zero iterations and never samples before a sub-millisecond animation", () => {
+  assert.deepEqual(timelineInstants([{ startMs: 100, durationMs: 150, iterations: 0 }]), [0]);
+  assert.deepEqual(timelineInstants([{ startMs: 100, durationMs: 0.25, iterations: 1 }]), [0, 100]);
+});
+
+test("timelineInstants includes 5000ms and keeps at most 12 samples by default", () => {
+  const edge = { startMs: 4999, durationMs: 3, iterations: 1 };
+  assert.deepEqual(timelineInstants([edge]), [0, 4999]);
+  assert.deepEqual(timelineInstants([{ ...edge, startMs: 5000 }]), [0, 5000]);
+  const many = Array.from({ length: 6 }, (_, i) => ({ startMs: i * 200, durationMs: 100, iterations: 1 }));
+  assert.equal(timelineInstants(many).length, 12);
 });
 
 test("timelineInstants: an infinite animation contributes one iteration; the cap and the count hold", () => {

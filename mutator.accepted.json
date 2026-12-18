@@ -11,25 +11,17 @@
     "reason": "Empty input still falls through to null. The replacement string cannot match a supported colour either.",
     "where": "packages/vlmkit-judge/src/color.ts:34:13 \"\" -> \"Stryker was here!\""
   },
-  "1qqd9cqufg": {
-    "reason": "The extra assignment to the run start happens after scoring the final run. No later iteration reads it.",
-    "where": "packages/vlmkit-judge/src/persistence.ts:77:11 i < indices.length -> true"
+  "1xqib8j5gxc": {
+    "reason": "Zero is already in the set before sampling. Excluding an animation instant of exactly zero leaves the same timeline.",
+    "where": "packages/vlmkit-judge/src/persistence.ts:112:11 t >= 0 -> t > 0"
   },
   "21b6g6k7l6a": {
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
     "where": "packages/vlmkit-judge/src/color.ts:97:9 c[3] >= 1 -> c[3] > 1"
   },
-  "21jet111gbh": {
-    "reason": "Only the final iteration can differ. The next index is undefined there and cannot equal the previous sample index plus one.",
-    "where": "packages/vlmkit-judge/src/persistence.ts:74:11 i < indices.length -> i <= indices.length"
-  },
   "235h3m85kbk": {
     "reason": "Number(undefined) is NaN, so the finite-number check rejects a missing maximum-scale.",
     "where": "packages/vlmkit-judge/src/mobile.ts:37:7 max !== undefined -> true"
-  },
-  "2a5t267vrm3": {
-    "reason": "Only the final iteration can differ. The next index is undefined there and cannot equal the previous sample index plus one.",
-    "where": "packages/vlmkit-judge/src/persistence.ts:74:11 i < indices.length -> true"
   },
   "5zkkue22mz": {
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
@@ -46,14 +38,6 @@
   "e1yo4vo5jz": {
     "reason": "Empty input still falls through to null. The replacement string cannot match a supported colour either.",
     "where": "packages/vlmkit-judge/src/color.ts:34:7 s === \"\" -> false"
-  },
-  "esi1s3861p": {
-    "reason": "The extra assignment to the run start happens after scoring the final run. No later iteration reads it.",
-    "where": "packages/vlmkit-judge/src/persistence.ts:77:11 i < indices.length -> i <= indices.length"
-  },
-  "hiu3tmn564": {
-    "reason": "Zero is already in the set before sampling. Excluding an animation instant of exactly zero leaves the same timeline.",
-    "where": "packages/vlmkit-judge/src/persistence.ts:109:11 t >= 0 -> t > 0"
   },
   "qs4jp74xc3": {
     "reason": "Testing a missing directive coerces undefined to the string 'undefined', which cannot match the anchored no-or-zero pattern.",
