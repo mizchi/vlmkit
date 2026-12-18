@@ -1,6 +1,6 @@
 {
   "name": "vlmkit",
-  "description": "Deterministic frontend quality gates as one automatic agent skill: verify markup, build it from a screenshot or generate Playwright tests.",
+  "description": "Check a page, track visual changes and compare screenshots with one frontend testing skill.",
   "owner": {
     "name": "mizchi",
     "url": "https://github.com/mizchi"
@@ -11,7 +11,7 @@
       "source": "./skills/vlmkit",
       "strict": false,
       "displayName": "vlmkit",
-      "description": "Automatic frontend quality router. Describe the outcome — implement this mock, check this page, audit its design and colour, check a Flutter or Android app's accessibility, turn these criteria into tests — and it picks one of 13 bundled workflows and runs its deterministic gates to green. No API key: the gates are Playwright + pixel math, and the agent's own vision is the only VLM.",
+      "description": "Check layout and accessibility, compare screenshots, or replay saved visual differences. The skill selects a workflow for your task, from matching a mockup to generating Playwright tests. Everyday checks run locally without an API key.",
       "author": { "name": "mizchi", "url": "https://github.com/mizchi" },
       "homepage": "https://mizchi.github.io/vlmkit/",
       "repository": "https://github.com/mizchi/vlmkit",
