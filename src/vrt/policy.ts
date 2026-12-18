@@ -40,3 +40,30 @@ export function snapshotFailures(
   }
   return failures;
 }
+
+export interface EvaluationRates {
+  successRate: number;
+  improvementRate: number;
+}
+
+export interface EvaluationThresholds {
+  minSuccessRate?: number;
+  minImprovementRate?: number;
+}
+
+// Each report defines what an empty sample means. Compare only the rates it computed.
+export function evaluationExitStatus(
+  rates: EvaluationRates,
+  thresholds: EvaluationThresholds,
+): { exitCode: number; reasons: string[] } {
+  const reasons: string[] = [];
+  const percent = (rate: number) => `${(rate * 100).toFixed(1)}%`;
+  function check(name: string, actual: number, minimum?: number) {
+    if (minimum !== undefined && actual < minimum) {
+      reasons.push(`${name} rate ${percent(actual)} is below ${percent(minimum)}`);
+    }
+  }
+  check("Success", rates.successRate, thresholds.minSuccessRate);
+  check("Improvement", rates.improvementRate, thresholds.minImprovementRate);
+  return { exitCode: reasons.length ? 1 : 0, reasons };
+}

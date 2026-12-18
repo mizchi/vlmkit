@@ -1624,6 +1624,7 @@ npm install した vlmkit には spec が同梱されず `HARNESS_ROOT` はど�
 `determineSnapshotReportEvaluationExitStatus`(566文字が同一)、`overlapArea` /
 `intersectionArea`。byte-identical な重複は「まだ分岐していない」= 将来のリスクであって
 今のバグではない。今回見つかった実害はすべて**片方だけ直った近似重複**の側にあった。
+→ 2026-12-18 に成功率・改善率の判定を `src/vrt/policy.ts` に集約した。対象が0件の場合の集計規則は各レポートに残した。
 → rect 系は 2026-08-15 に畳んだ(下の節)。**「重複ペア」ではなく5箇所5名前**だった。
 
 ### 既知の問題を対象にした修正ループ(2026-08-15)

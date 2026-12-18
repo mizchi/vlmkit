@@ -179,6 +179,15 @@ describe("summarizeMigrationSubagentEvaluation", () => {
 });
 
 describe("determineMigrationSubagentExitStatus", () => {
+  it("requires evidence of a successful migration when a minimum is set", () => {
+    const empty = { ...createBeforeReport(), variants: [], results: [] };
+    const summary = summarizeMigrationSubagentEvaluation(empty, empty);
+    assert.deepEqual(determineMigrationSubagentExitStatus(summary, { minSuccessRate: 0.5, minImprovementRate: 0.9 }), {
+      exitCode: 1,
+      reasons: ["Success rate 0.0% is below 50.0%", "Improvement rate 0.0% is below 90.0%"],
+    });
+  });
+
   it("fails when success rate stays below threshold", () => {
     const result = determineMigrationSubagentExitStatus(
       summarizeMigrationSubagentEvaluation(createBeforeReport(), createAfterReport()),

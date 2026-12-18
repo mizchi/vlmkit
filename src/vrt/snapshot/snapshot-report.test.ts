@@ -171,6 +171,18 @@ describe("summarizeSnapshotReportEvaluation", () => {
 });
 
 describe("determineSnapshotReportEvaluationExitStatus", () => {
+  it("meets both thresholds when there were no snapshot differences to fix", () => {
+    const empty = { ...makeReport(), results: [] };
+    const summary = summarizeSnapshotReportEvaluation(empty, empty);
+    assert.deepEqual(
+      determineSnapshotReportEvaluationExitStatus(summary, { minSuccessRate: 1, minImprovementRate: 1 }),
+      {
+        exitCode: 0,
+        reasons: [],
+      },
+    );
+  });
+
   it("fails when success rate stays below the configured threshold", () => {
     const before = makeReport();
     const after: SnapshotReportDocument = {

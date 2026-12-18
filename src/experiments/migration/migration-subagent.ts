@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
 import { basename, dirname, resolve } from "node:path";
-import { mkdir } from "node:fs/promises";
 import { extractCss } from "../css-challenge/css-challenge-core.ts";
 import {
   buildMigrationFixLoopPrompt,
@@ -13,6 +12,7 @@ import {
   type SelectedMigrationFixTarget,
 } from "./migration-fix-loop-core.ts";
 import type { MigrationFixCandidate } from "./migration-fix-candidates.ts";
+import { evaluationExitStatus, type EvaluationRates, type EvaluationThresholds } from "../../vrt/policy.ts";
 
 export interface MigrationSubagentTask {
   variant: string;
@@ -41,12 +41,10 @@ export interface MigrationSubagentVariantEvaluation {
   resolved: boolean;
 }
 
-export interface MigrationSubagentEvaluationSummary {
+export interface MigrationSubagentEvaluationSummary extends EvaluationRates {
   variantCount: number;
   resolvedCount: number;
   improvedCount: number;
-  successRate: number;
-  improvementRate: number;
   variants: MigrationSubagentVariantEvaluation[];
 }
 
@@ -55,10 +53,7 @@ export interface MigrationSubagentExitStatus {
   reasons: string[];
 }
 
-export interface MigrationSubagentThresholdOptions {
-  minSuccessRate?: number;
-  minImprovementRate?: number;
-}
+export type MigrationSubagentThresholdOptions = EvaluationThresholds;
 
 export function selectMigrationFixTargetsByVariant(report: MigrationCompareReport): SelectedMigrationFixTarget[] {
   return [...new Set(report.results.map((result) => result.variant))]
@@ -151,24 +146,7 @@ export function determineMigrationSubagentExitStatus(
   summary: MigrationSubagentEvaluationSummary,
   options: MigrationSubagentThresholdOptions,
 ): MigrationSubagentExitStatus {
-  const reasons: string[] = [];
-
-  if (options.minSuccessRate !== undefined && summary.successRate < options.minSuccessRate) {
-    reasons.push(
-      `Success rate ${(summary.successRate * 100).toFixed(1)}% is below ${(options.minSuccessRate * 100).toFixed(1)}%`,
-    );
-  }
-
-  if (options.minImprovementRate !== undefined && summary.improvementRate < options.minImprovementRate) {
-    reasons.push(
-      `Improvement rate ${(summary.improvementRate * 100).toFixed(1)}% is below ${(options.minImprovementRate * 100).toFixed(1)}%`,
-    );
-  }
-
-  return {
-    exitCode: reasons.length > 0 ? 1 : 0,
-    reasons,
-  };
+  return evaluationExitStatus(summary, options);
 }
 
 export function formatMigrationSubagentEvaluationMarkdown(

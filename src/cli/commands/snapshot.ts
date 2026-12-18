@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { UsageError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
-import { snapshotFailures, type SnapshotFailureOptions, type SnapshotSummaryEntry } from "../../vrt/snapshot/policy.ts";
+import { snapshotFailures, type SnapshotFailureOptions, type SnapshotSummaryEntry } from "../../vrt/policy.ts";
 
 /**
  * Accept local file paths as snapshot sources: `vlmkit snapshot page.html`
