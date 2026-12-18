@@ -101,7 +101,9 @@ export function classifyRegion(
   // the tight confident bar keeps labeled buttons out of the gate's
   // reach.
   if (dominantShare >= 0.85) {
-    return { kind: "solid", confident: dominantShare >= 0.92 && transitionDensity < 0.02 };
+    // Skipped rows can hide an entire label. A sampled solid must still pair
+    // with the same component when a small shift exposes that ink.
+    return { kind: "solid", confident: rows === bbox.height && dominantShare >= 0.92 && transitionDensity < 0.02 };
   }
   if (dominantShare < 0.5 && distinctColors >= 24) {
     return { kind: "image", confident: dominantShare < 0.4 && distinctColors >= 40 };

@@ -41,6 +41,16 @@ describe("classifyRegion", () => {
     deepStrictEqual(classifyRegion(data, 4800, full(4800, 12)), { kind: "text", confident: false });
   });
 
+  it("keeps a component pair when a one-pixel shift moves ink onto the sampled rows", () => {
+    const label = (firstRow: number) => {
+      const data = image(1000, 80, (x, y) =>
+        x % 2 && y >= firstRow && y < firstRow + 20 && (y - firstRow) % 2 === 0 ? [255, 255, 255] : [14, 165, 233],
+      );
+      return classifyRegion(data, 1000, full(1000, 80));
+    };
+    ok(kindsCanPair(label(1), label(2)));
+  });
+
   it("separates a solid label from a confident solid at 85% and 92% coverage", () => {
     const block = (coverage: number) => {
       const data = image(10, 10, (x, y) => [y * 10 + x < 100 - coverage ? 16 : 0, 0, 0]);
