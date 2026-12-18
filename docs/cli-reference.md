@@ -466,7 +466,9 @@ vlmkit check integrity page.html --color-scheme dark  # a page that follows the 
 
 Colours must be **resolved** (`rgb()`, `rgba()` or `#hex`): the renderer knows the sRGB it
 paints, and vlmkit does the compositing and the WCAG arithmetic, the same code the browser
-path uses. `oklch()` or a named colour is refused with the field named. A text element with
+path uses. RGB percentages map to the 0–255 range and alpha percentages to 0–1.
+Malformed or out-of-range components, `color-mix()`, `oklch()` and named colours
+other than `transparent` are refused with the field named. A text element with
 no opaque background anywhere up its path is not measured against an assumed white; it is
 listed as exempted with that reason.
 

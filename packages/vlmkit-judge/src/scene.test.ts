@@ -138,12 +138,11 @@ describe("parseSceneElements", () => {
   });
 
   it("rejects a colour only a renderer could resolve, naming the field", () => {
-    assert.throws(
-      () =>
-        parseSceneElements([
-          { path: "a", tag: "div", top: 0, left: 0, width: 1, height: 1, color: "oklch(0.5 0.1 200)" },
-        ]),
-      /elements\[0\]\.color .*resolved colour/,
-    );
+    for (const color of ["oklch(0.5 0.1 200)", "color-mix(in srgb, rgb(10, 20, 30), blue)"]) {
+      assert.throws(
+        () => parseSceneElements([{ path: "a", tag: "div", top: 0, left: 0, width: 1, height: 1, color }]),
+        /elements\[0\]\.color .*resolved colour/,
+      );
+    }
   });
 });

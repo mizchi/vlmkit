@@ -1,35 +1,19 @@
 {
-  "16q4v48lw71": {
-    "reason": "Both the empty fallback and the replacement string fail all supported colour formats and return null.",
-    "where": "packages/vlmkit-judge/src/color.ts:33:23 \"\" -> \"Stryker was here!\""
-  },
-  "1oe1iiv1u4c": {
-    "reason": "Empty input still falls through to null. The replacement string cannot match a supported colour either.",
-    "where": "packages/vlmkit-judge/src/color.ts:34:13 \"\" -> \"Stryker was here!\""
-  },
   "1xqib8j5gxc": {
     "reason": "Zero is already in the set before sampling. Excluding an animation instant of exactly zero leaves the same timeline.",
     "where": "packages/vlmkit-judge/src/persistence.ts:112:11 t >= 0 -> t > 0"
   },
   "21b6g6k7l6a": {
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
-    "where": "packages/vlmkit-judge/src/color.ts:97:9 c[3] >= 1 -> c[3] > 1"
+    "where": "packages/vlmkit-judge/src/color.ts:117:9 c[3] >= 1 -> c[3] > 1"
   },
   "5zkkue22mz": {
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
-    "where": "packages/vlmkit-judge/src/color.ts:97:9 c[3] >= 1 -> false"
+    "where": "packages/vlmkit-judge/src/color.ts:117:9 c[3] >= 1 -> false"
   },
   "9cupgajq2s": {
     "reason": "For finite RGBA channels and alpha in [0, 1], compositing an extra transparent layer leaves every channel unchanged.",
-    "where": "packages/vlmkit-judge/src/color.ts:96:9 c[3] > 0 -> true"
-  },
-  "dccxv9nehi": {
-    "reason": "Splitting repeated separators individually adds empty tokens. The finite-number filter drops them after parseFloat.",
-    "where": "packages/vlmkit-judge/src/color.ts:39:14 /[,/\\s]+/ -> /[,/\\s]/"
-  },
-  "e1yo4vo5jz": {
-    "reason": "Empty input still falls through to null. The replacement string cannot match a supported colour either.",
-    "where": "packages/vlmkit-judge/src/color.ts:34:7 s === \"\" -> false"
+    "where": "packages/vlmkit-judge/src/color.ts:116:9 c[3] > 0 -> true"
   },
   "qs4jp74xc3": {
     "reason": "Testing a missing directive coerces undefined to the string 'undefined', which cannot match the anchored no-or-zero pattern.",
@@ -37,7 +21,7 @@
   },
   "tbjm8t0tq1": {
     "reason": "For finite RGBA channels and alpha in [0, 1], compositing an extra transparent layer leaves every channel unchanged.",
-    "where": "packages/vlmkit-judge/src/color.ts:96:9 c[3] > 0 -> c[3] >= 0"
+    "where": "packages/vlmkit-judge/src/color.ts:116:9 c[3] > 0 -> c[3] >= 0"
   },
   "xp04z9suk2": {
     "reason": "Half an array length is nonnegative. Floor and truncation always give the same median index.",

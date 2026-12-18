@@ -19,9 +19,27 @@ export type Rgb = readonly [number, number, number];
 /** `[r, g, b, a]`, channels 0-255 and alpha 0-1. */
 export type Rgba = readonly [number, number, number, number];
 
+/** Validate the whole component. A numeric prefix such as the 1 in "1px" is insufficient. */
+function component(token: string, max: number): number | null {
+  const text = token.trim();
+  if (!/^[+-]?(?:\d*\.)?\d+(?:[eE][+-]?\d+)?%?$/.test(text)) return null;
+  const value = parseFloat(text);
+  const channel = text.endsWith("%") ? (value / 100) * max : value;
+  return channel >= 0 && channel <= max ? channel : null;
+}
+
+function rgbComponents(body: string): string[] | null {
+  if (body.includes(",")) return body.split(",");
+  const [channels, ...alpha] = body.split("/");
+  const parts = channels!.trim().split(/\s+/);
+  if (alpha.length && parts.length !== 3) return null;
+  return parts.concat(alpha);
+}
+
 /**
  * Parse an already-resolved colour: `rgb()` / `rgba()` (comma, space or slash separated)
  * and `#rgb` / `#rgba` / `#rrggbb` / `#rrggbbaa`.
+ * Percentages scale to 0–255 for colour and 0–1 for alpha. Out-of-range components are invalid.
  *
  * Returns null for anything else, deliberately. `oklch()`, `lab()`, named colours and
  * `color-mix()` need a renderer's colour management to become sRGB, and guessing that
@@ -30,17 +48,19 @@ export type Rgba = readonly [number, number, number, number];
  * it before handing it over.
  */
 export function parseColor(input: string | undefined | null): Rgba | null {
-  const s = (input ?? "").trim();
-  if (s === "") return null;
+  const s = input?.trim();
+  if (!s) return null;
   if (s === "transparent") return [0, 0, 0, 0];
-  const m = s.match(/rgba?\(([^)]+)\)/);
+  const m = s.match(/^rgba?\(([^()]*)\)$/);
   if (m) {
-    const p = m[1]!
-      .split(/[,/\s]+/)
-      .map(parseFloat)
-      .filter((n) => Number.isFinite(n));
-    if (p.length >= 3) return [p[0]!, p[1]!, p[2]!, p.length > 3 ? p[3]! : 1];
-    return null;
+    const parts = rgbComponents(m[1]!);
+    if (!parts || (parts.length !== 3 && parts.length !== 4)) return null;
+    const r = component(parts[0]!, 255);
+    const g = component(parts[1]!, 255);
+    const b = component(parts[2]!, 255);
+    const a = parts[3] === undefined ? 1 : component(parts[3], 1);
+    if (r === null || g === null || b === null || a === null) return null;
+    return [r, g, b, a];
   }
   const hex = s.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i)?.[1];
   if (!hex) return null;
