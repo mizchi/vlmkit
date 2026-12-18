@@ -1,4 +1,7 @@
-# What vlmkit does
+# Advanced — command catalog
+
+For the everyday checks, start with the [quickstart](../README.md#when-to-use-what).
+Run `vlmkit help` for the built-in command index.
 
 vlmkit checks rendered frontend work deterministically: it loads the page in a real browser,
 measures it, and says what is wrong and where. Nothing here needs an API key unless it is marked
@@ -7,11 +10,10 @@ deterministic result and are never needed for it.
 
 There are **39 gates** with **259 tunable rules** (`vlmkit rules` lists them). A gate is a command
 with a verdict and an exit code: 0 clean, 1 a finding, 2 a usage error. The other commands
-produce artifacts, run loops or wire vlmkit into other tools. `tests/features-doc.test.mjs` fails
-when a command exists that this page does not name, or when the counts above drift.
+produce artifacts, run loops or wire vlmkit into other tools.
 
-For which command to reach for in a given task, read [`markup-assist.md`](./markup-assist.md). For
-every flag, read [`cli-reference.md`](./cli-reference.md).
+See [workflow recipes](./markup-assist.md) and the [CLI reference](./cli-reference.md).
+Use `vlmkit <command> --help` for the options in your installed version.
 
 ## Is this page broken? (no reference)
 
@@ -103,6 +105,9 @@ The paint-reading gates take `--color-scheme dark`.
 | `vlmkit diff html` · `diff png` · `diff elements` · `diff component` | Two pages, two screenshots, or elements compared, with shifts isolated from real changes. `diff png --jev` labels each region **[opt key]** |
 | `vlmkit diff matrix` · `diff browsers` · `diff agent` · `diff runs` | Region presence per viewport; Chromium / Firefox / WebKit; a Markdown report for an agent; several runs aggregated |
 | `vlmkit snapshot` · `snapshot approve` · `baseline` | Multi-viewport baselines and per-viewport diffs, then approval |
+| `snapshot report` · `snapshot fix-prompt` | Summarize a run or turn differences into a repair prompt |
+| `snapshot stability` · `snapshot stability-history` | Measure noise across captures and compare past runs |
+| `snapshot record-har` | Save network responses for repeatable checks |
 | `vlmkit check story <story> --gallery …` | One component mounted from a gallery and diffed against its own baseline |
 | `vlmkit watch` · `diff-pr` · `workflow` | A file watcher with round-over-round deltas; a PR gate with per-route thresholds; the stateful baseline / snapshot workflow |
 | `vlmkit migration` · `manifest` | A framework or CSS migration compared (compare / blind / subagent); approval manifests |
@@ -145,6 +150,5 @@ Projects can add gates of their own through `vlmkit.config.json` plugins:
 
 ## Agent skills
 
-The same workflows ship as agent skills (Claude Code plugin, APM, the skills CLI): `markup-assist`
-(routing), `auto-markup`, `mock-markup`, `dynamic-markup`, `markup-decompose`, `component-vrt`,
-`spec-to-playwright`, and the VRT skills. Install: [`configuration.md`](./configuration.md).
+Install the [vlmkit skill](./configuration.md#agent-skills) once. Describe
+your goal and the agent selects the workflow.

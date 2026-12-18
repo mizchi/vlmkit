@@ -6,6 +6,68 @@ rest on. The agent-facing surface — `vlmkit` CLI verbs,
 flags, JSON reports, MCP tools, skills — does not change in any phase. Import
 paths don't change either: every module that moves leaves a re-export behind.
 
+## The workspace
+
+```mermaid
+flowchart BT
+  subgraph L0["layer 0"]
+    p7["judge"]
+  end
+  subgraph L1["layer 1"]
+    p4["core"]
+  end
+  subgraph L2["layer 2"]
+    p1["ai"]
+    p2["animation-eval"]
+    p3["capture"]
+  end
+  subgraph L3["layer 3"]
+    p5["generate"]
+    p6["heal"]
+    p8["markup"]
+    p10["plan"]
+  end
+  subgraph L4["layer 4"]
+    p9["mcp"]
+  end
+  subgraph L5["layer 5"]
+    p0["vlmkit (cli)"]
+  end
+  p0 --> p1
+  p0 --> p2
+  p0 --> p3
+  p0 --> p4
+  p0 --> p5
+  p0 --> p6
+  p0 --> p7
+  p0 --> p8
+  p0 --> p9
+  p0 --> p10
+  p1 --> p4
+  p1 --> p7
+  p2 --> p4
+  p2 --> p7
+  p3 --> p4
+  p4 --> p7
+  p5 --> p1
+  p6 --> p1
+  p6 --> p3
+  p6 --> p4
+  p8 --> p1
+  p8 --> p2
+  p8 --> p3
+  p8 --> p4
+  p8 --> p7
+  p9 --> p4
+  p9 --> p7
+  p9 --> p8
+  p10 --> p1
+```
+
+Eleven packages, layer by layer from `judge` (no dependencies) to the CLI; an arrow points from a
+package to one it depends on. Generated from the manifests by `scripts/workspace-map.mjs`,
+and a test fails when this block drifts from them.
+
 ## What was measured (2026-09-24)
 
 | Package | Source lines (non-test) | What it actually holds |

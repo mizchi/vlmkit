@@ -212,6 +212,8 @@ async function declaredVerbs() {
       // `cli.command(`${groupName} [...args]`)` — the template's own identifier, not a verb.
       .filter((v) => v !== "group"),
   );
+  // Help is handled before command registration to avoid loading project plugins.
+  if (source.includes('argv[0] === "help"')) verbs.add("help");
   const groups = source.slice(source.indexOf("const GROUPS"));
   for (const m of groups.slice(0, 4000).matchAll(/^\s{2}([a-z][a-z0-9-]*):\s*\{/gm)) verbs.add(m[1]);
   for (const { gate } of registry.list()) verbs.add(gate.command[0]);
