@@ -66,7 +66,7 @@ export function mergeStaticFindings(
 ): CssCheckFinding[] {
   // One declaration: its sheet, line, selector and property (a minified sheet holds many rules on one line).
   const key = (sheet: string, line: number | undefined, selector: string | undefined, property: string | undefined) =>
-    `${sheet}\u0000${line ?? ""}\u0000${selector ?? ""}\u0000${property ?? ""}`;
+    [sheet, line, selector, property].join("\u0000");
   const out = own.map((f) => ({ ...f }));
   const byKey = new Map(out.map((f) => [key(f.sheet, f.line, f.selector, f.property), f]));
   const agreed = new Map<CssCheckFinding, Set<string>>();
@@ -82,9 +82,9 @@ export function mergeStaticFindings(
       agreed.set(mine, (agreed.get(mine) ?? new Set()).add(w.code));
       continue;
     }
-    if (seen.has(`${w.code}\u0000${k}`) || (rule === "inert-declaration" && seen.has(`inert\u0000${k}`))) continue;
-    seen.add(`${w.code}\u0000${k}`);
-    if (rule === "inert-declaration") seen.add(`inert\u0000${k}`);
+    const warningKey = `${w.code}\u0000${k}`;
+    if (seen.has(warningKey)) continue;
+    seen.add(warningKey);
     out.push({
       rule,
       severity: "warn",
