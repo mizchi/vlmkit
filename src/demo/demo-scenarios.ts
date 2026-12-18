@@ -7,97 +7,44 @@
  *   Scenario B: Feature addition with a11y issues -> flag -> re-implement -> verify
  *   Scenario C: Cascade fix (role change -> fix -> new issue -> re-fix)
  *
- * Usage: ANTHROPIC_API_KEY=sk-ant-... npx tsx vrt/src/demo-scenarios.ts
+ * Usage: node src/demo/demo-scenarios.ts
  */
-import { readFile, mkdir, rm } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
-import { diffA11yTrees, parsePlaywrightA11ySnapshot, verifyA11yTree } from "@mizchi/vlmkit-core/a11y-semantic.ts";
-import { reasonAboutChanges, type ReasoningChain } from "@mizchi/vlmkit-ai/reasoning.ts";
+import { verifyA11yTree } from "@mizchi/vlmkit-core/a11y-semantic.ts";
+import { reasonAboutChanges } from "@mizchi/vlmkit-ai/reasoning.ts";
 import { introspectToSpec, verifySpec } from "@mizchi/vlmkit-markup/inspect/introspect.ts";
 import { encodePng } from "@mizchi/vlmkit-core/png-utils.ts";
 import { createLLMProvider } from "@mizchi/vlmkit-ai/llm-client.ts";
 import type { LLMProvider } from "@mizchi/vlmkit-ai/intent.ts";
 import type { A11yNode, UiSpec } from "@mizchi/vlmkit-core/types.ts";
+import {
+  DIM as D,
+  RESET as R,
+  GREEN as G,
+  RED as RE,
+  YELLOW as Y,
+  CYAN as C,
+  BOLD as B,
+  hr,
+} from "@mizchi/vlmkit-core/terminal-colors.ts";
 
-const FIXTURES = join(import.meta.dirname!, "..", "..", "fixtures", "react-sample");
+import { createPng, type Rect, diffTrees, HEADER as HDR, HEADING as HEAD } from "./fixtures.ts";
+import { loadTree, showFile, printChain } from "./io.ts";
+
 const TMP = join(import.meta.dirname!, "..", "..", "test-results", "demo-multi");
 
 // ---- Terminal ----
-const D = "\x1b[2m",
-  R = "\x1b[0m",
-  G = "\x1b[32m",
-  RE = "\x1b[31m";
-const Y = "\x1b[33m",
-  C = "\x1b[36m",
-  B = "\x1b[1m";
 const BG_G = "\x1b[42m",
   BG_R = "\x1b[41m",
   BG_Y = "\x1b[43m";
 
-function hr() {
-  console.log(`${D}${"─".repeat(64)}${R}`);
-}
 function phase(n: number, total: number, title: string) {
   console.log(`\n  ${B}${C}[${n}/${total}]${R} ${B}${title}${R}\n`);
 }
-async function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
-}
 
-function kittyShow(buf: Buffer, cols = 36) {
-  const b64 = buf.toString("base64");
-  const cs = 4096;
-  for (let i = 0; i < b64.length; i += cs) {
-    const chunk = b64.slice(i, i + cs);
-    const last = i + cs >= b64.length;
-    process.stdout.write(
-      i === 0 ? `\x1b_Ga=T,f=100,c=${cols},m=${last ? 0 : 1};${chunk}\x1b\\` : `\x1b_Gm=${last ? 0 : 1};${chunk}\x1b\\`,
-    );
-  }
-  process.stdout.write("\n");
-}
-
-async function showFile(path: string, label: string) {
-  console.log(`    ${D}${label}${R}`);
-  try {
-    kittyShow(await readFile(path));
-  } catch {
-    console.log("    (no image)");
-  }
-}
-
-// ---- PNG ----
-type Rect = { x: number; y: number; w: number; h: number; r: number; g: number; b: number };
-function png(w: number, h: number, rects: Rect[], bg = { r: 245, g: 245, b: 250 }) {
-  const data = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    data[i * 4] = bg.r;
-    data[i * 4 + 1] = bg.g;
-    data[i * 4 + 2] = bg.b;
-    data[i * 4 + 3] = 255;
-  }
-  for (const r of rects) {
-    for (let y = r.y; y < Math.min(r.y + r.h, h); y++)
-      for (let x = r.x; x < Math.min(r.x + r.w, w); x++) {
-        const i = (y * w + x) * 4;
-        data[i] = r.r;
-        data[i + 1] = r.g;
-        data[i + 2] = r.b;
-        data[i + 3] = 255;
-      }
-  }
-  return { width: w, height: h, data };
-}
-
-const HDR: Rect[] = [
-  { x: 0, y: 0, w: 320, h: 32, r: 36, g: 41, b: 46 },
-  { x: 8, y: 8, w: 60, h: 16, r: 88, g: 166, b: 255 },
-  { x: 80, y: 10, w: 30, h: 12, r: 200, g: 200, b: 210 },
-  { x: 118, y: 10, w: 30, h: 12, r: 200, g: 200, b: 210 },
-  { x: 156, y: 10, w: 30, h: 12, r: 200, g: 200, b: 210 },
-];
-const HEAD: Rect[] = [{ x: 40, y: 45, w: 180, h: 20, r: 30, g: 30, b: 30 }];
 const FORM = (c: { r: number; g: number; b: number }, labels = true): Rect[] => [
   { x: 40, y: 80, w: 240, h: 110, r: 255, g: 255, b: 255 },
   ...(labels
@@ -117,16 +64,6 @@ const SEARCH_OK: Rect[] = [
 ];
 
 // ---- Helpers ----
-async function loadTree(file: string): Promise<A11yNode> {
-  return JSON.parse(await readFile(join(FIXTURES, file), "utf-8"));
-}
-function diffTrees(a: A11yNode, b: A11yNode) {
-  return diffA11yTrees(
-    parsePlaywrightA11ySnapshot("p", "p", a as any),
-    parsePlaywrightA11ySnapshot("p", "p", b as any),
-  );
-}
-
 function printDiff(diff: ReturnType<typeof diffTrees>) {
   for (const c of diff.changes.slice(0, 6)) {
     const icon = c.severity === "error" ? `${RE}✗${R}` : c.severity === "warning" ? `${Y}~${R}` : `${D}·${R}`;
@@ -143,15 +80,6 @@ function printIssues(tree: A11yNode) {
   }
   for (const i of issues) console.log(`    ${RE}✗${R} ${i.rule}: ${i.message}`);
   return issues;
-}
-
-function printChain(chain: ReasoningChain) {
-  const color = chain.verdict === "realized" ? G : chain.verdict === "not-realized" ? RE : Y;
-  console.log(`    Verdict: ${color}${B}${chain.verdict.toUpperCase()}${R}`);
-  for (const m of chain.mappings) {
-    console.log(`    ${m.realized ? G + "✓" : RE + "✗"}${R} ${m.expected}`);
-    if (m.actual) console.log(`      ${D}↔ ${m.actual}${R}`);
-  }
 }
 
 async function callLLM(llm: LLMProvider | null, prompt: string, label: string): Promise<string | null> {
@@ -221,7 +149,7 @@ function quickSpec(tree: A11yNode): UiSpec {
 
 async function makePng(name: string, rects: Rect[]) {
   const p = join(TMP, name);
-  await encodePng(p, png(320, 200, rects));
+  await encodePng(p, createPng(rects));
   return p;
 }
 
@@ -470,17 +398,17 @@ export async function runDemoScenarios() {
   const baseline = await loadTree("baseline.a11y.json");
 
   await scenarioA(llm, baseline);
-  hr();
+  hr(64);
   await sleep(300);
 
   await scenarioB(llm, baseline);
-  hr();
+  hr(64);
   await sleep(300);
 
   await scenarioC(llm, baseline);
 
   // Summary
-  hr();
+  hr(64);
   console.log(`\n  ${B}Demo Summary:${R}`);
   console.log(`    ${G}A${R} Label regression → AI diagnosis → fix → ${G}PASS${R}`);
   console.log(`    ${G}B${R} Feature a11y gap → AI review → re-implement → ${G}PASS${R}`);

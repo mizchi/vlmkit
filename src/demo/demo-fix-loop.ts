@@ -7,12 +7,13 @@
  *
  * Displays images via kitty graphics protocol.
  *
- * Usage: npx tsx vrt/src/demo-fix-loop.ts
+ * Usage: node src/demo/demo-fix-loop.ts
  */
-import { readFile, mkdir, rm } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
-import { diffA11yTrees, parsePlaywrightA11ySnapshot, verifyA11yTree } from "@mizchi/vlmkit-core/a11y-semantic.ts";
+import { verifyA11yTree } from "@mizchi/vlmkit-core/a11y-semantic.ts";
 import { reasonAboutChanges, type ReasoningChain } from "@mizchi/vlmkit-ai/reasoning.ts";
 import { introspectToSpec, verifySpec } from "@mizchi/vlmkit-markup/inspect/introspect.ts";
 import { compareScreenshots } from "@mizchi/vlmkit-core/heatmap.ts";
@@ -22,7 +23,9 @@ import { createLLMProvider } from "@mizchi/vlmkit-ai/llm-client.ts";
 import type { A11yNode, PageExpectation, ChangeIntent, VrtSnapshot } from "@mizchi/vlmkit-core/types.ts";
 import { DIM, RESET, GREEN, RED, YELLOW, CYAN, BOLD, hr as _hr } from "@mizchi/vlmkit-core/terminal-colors.ts";
 
-const FIXTURES = join(import.meta.dirname!, "..", "..", "fixtures", "react-sample");
+import { createPng, type Rect, diffTrees, HEADER, HEADING } from "./fixtures.ts";
+import { loadTree, showPng as showImage } from "./io.ts";
+
 const TMP = join(import.meta.dirname!, "..", "..", "test-results", "demo-fix");
 
 const BG_RED = "\x1b[41m";
@@ -34,68 +37,11 @@ function hr() {
 function banner(text: string) {
   console.log(`\n${BOLD}${CYAN}▸ ${text}${RESET}\n`);
 }
-async function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
+
+function showPng(path: string, label: string) {
+  return showImage(path, `  ${DIM}${label}:${RESET}`);
 }
 
-// Kitty graphics
-function kittyShow(pngBuffer: Buffer, cols = 40) {
-  const b64 = pngBuffer.toString("base64");
-  const chunkSize = 4096;
-  for (let i = 0; i < b64.length; i += chunkSize) {
-    const chunk = b64.slice(i, i + chunkSize);
-    const isLast = i + chunkSize >= b64.length;
-    if (i === 0) {
-      process.stdout.write(`\x1b_Ga=T,f=100,c=${cols},m=${isLast ? 0 : 1};${chunk}\x1b\\`);
-    } else {
-      process.stdout.write(`\x1b_Gm=${isLast ? 0 : 1};${chunk}\x1b\\`);
-    }
-  }
-  process.stdout.write("\n");
-}
-
-async function showPng(path: string, label: string) {
-  console.log(`  ${DIM}${label}:${RESET}`);
-  try {
-    kittyShow(await readFile(path));
-  } catch {
-    console.log("  (no image)");
-  }
-}
-
-// ---- PNG generation ----
-type Rect = { x: number; y: number; w: number; h: number; r: number; g: number; b: number };
-
-function createPng(width: number, height: number, regions: Rect[], bg = { r: 245, g: 245, b: 250 }) {
-  const data = new Uint8Array(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    data[i * 4] = bg.r;
-    data[i * 4 + 1] = bg.g;
-    data[i * 4 + 2] = bg.b;
-    data[i * 4 + 3] = 255;
-  }
-  for (const r of regions) {
-    for (let y = r.y; y < Math.min(r.y + r.h, height); y++) {
-      for (let x = r.x; x < Math.min(r.x + r.w, width); x++) {
-        const i = (y * width + x) * 4;
-        data[i] = r.r;
-        data[i + 1] = r.g;
-        data[i + 2] = r.b;
-        data[i + 3] = 255;
-      }
-    }
-  }
-  return { width, height, data };
-}
-
-const HEADER: Rect[] = [
-  { x: 0, y: 0, w: 320, h: 32, r: 36, g: 41, b: 46 },
-  { x: 8, y: 8, w: 60, h: 16, r: 88, g: 166, b: 255 },
-  { x: 80, y: 10, w: 30, h: 12, r: 200, g: 200, b: 210 },
-  { x: 118, y: 10, w: 30, h: 12, r: 200, g: 200, b: 210 },
-  { x: 156, y: 10, w: 30, h: 12, r: 200, g: 200, b: 210 },
-];
-const HEADING: Rect[] = [{ x: 40, y: 45, w: 180, h: 20, r: 30, g: 30, b: 30 }];
 const FORM_OK: Rect[] = [
   { x: 40, y: 80, w: 240, h: 110, r: 255, g: 255, b: 255 },
   { x: 50, y: 88, w: 80, h: 10, r: 120, g: 120, b: 130 }, // "Email" label
@@ -121,17 +67,6 @@ const FORM_FIXED: Rect[] = [
 ];
 
 // ---- Helpers ----
-
-async function loadTree(file: string): Promise<A11yNode> {
-  return JSON.parse(await readFile(join(FIXTURES, file), "utf-8"));
-}
-
-function diffTrees(base: A11yNode, snap: A11yNode) {
-  return diffA11yTrees(
-    parsePlaywrightA11ySnapshot("page", "page", base as any),
-    parsePlaywrightA11ySnapshot("page", "page", snap as any),
-  );
-}
 
 function printA11yIssues(tree: A11yNode) {
   const issues = verifyA11yTree(tree);
@@ -242,7 +177,7 @@ export async function runDemoFixLoop() {
   // ============================================================
   banner("Phase 1: Baseline");
 
-  const basePng = createPng(320, 200, [...HEADER, ...HEADING, ...FORM_OK]);
+  const basePng = createPng([...HEADER, ...HEADING, ...FORM_OK]);
   const basePath = join(TMP, "baseline.png");
   await encodePng(basePath, basePng);
   await showPng(basePath, "Baseline (healthy state)");
@@ -265,7 +200,7 @@ export async function runDemoFixLoop() {
   console.log(`  ${DIM}A developer runs a refactor and accidentally breaks form labels...${RESET}\n`);
 
   const broken = await loadTree("snapshot-label-broken.a11y.json");
-  const brokenPng = createPng(320, 200, [...HEADER, ...HEADING, ...FORM_BROKEN]);
+  const brokenPng = createPng([...HEADER, ...HEADING, ...FORM_BROKEN]);
   const brokenPath = join(TMP, "broken.png");
   await encodePng(brokenPath, brokenPng);
 
@@ -288,7 +223,7 @@ export async function runDemoFixLoop() {
   }
 
   // A11y diff
-  const a11yDiff = diffTrees(baseline, broken);
+  const a11yDiff = diffTrees(baseline, broken, "page");
   console.log(
     `\n  ${BOLD}A11y Diff:${RESET} ${RED}${a11yDiff.changes.length} change(s)${RESET}${a11yDiff.hasRegression ? ` ${BG_RED} REGRESSION ${RESET}` : ""}`,
   );
@@ -367,7 +302,7 @@ export async function runDemoFixLoop() {
   banner("Phase 4: Fix Applied → Re-verify");
 
   const fixed = await loadTree("snapshot-a11y-fixed.a11y.json");
-  const fixedPng = createPng(320, 200, [...HEADER, ...HEADING, ...FORM_FIXED]);
+  const fixedPng = createPng([...HEADER, ...HEADING, ...FORM_FIXED]);
   const fixedPath = join(TMP, "fixed.png");
   await encodePng(fixedPath, fixedPng);
 
@@ -395,7 +330,7 @@ export async function runDemoFixLoop() {
   printA11yIssues(fixed);
 
   // A11y diff (baseline → fixed = should be improvements only)
-  const fixedDiff = diffTrees(baseline, fixed);
+  const fixedDiff = diffTrees(baseline, fixed, "page");
   console.log(`\n  ${BOLD}A11y Diff (baseline → fixed):${RESET} ${fixedDiff.changes.length} change(s)`);
   for (const c of fixedDiff.changes) {
     console.log(`  ${GREEN}↑${RESET} [${c.type}] ${c.description}`);
