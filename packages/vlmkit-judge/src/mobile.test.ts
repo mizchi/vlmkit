@@ -25,6 +25,12 @@ describe("viewport meta", () => {
     for (const value of ["10", "0.5"]) assert.equal(zoomBlocked(parseViewportMeta(`user-scalable=${value}`)), null);
   });
 
+  it("ignores an empty maximum-scale instead of reporting a zero zoom limit", () => {
+    for (const content of ["maximum-scale", "width=device-width, maximum-scale=  ", "maximum-scale=unknown"]) {
+      assert.equal(zoomBlocked(parseViewportMeta(content)), null, content);
+    }
+  });
+
   it("reads directives as browsers do, and finds zoom turned off or capped", () => {
     const m = parseViewportMeta("width=device-width; initial-scale=1, User-Scalable=NO");
     assert.equal(m.directives["user-scalable"], "no");

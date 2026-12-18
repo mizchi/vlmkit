@@ -3,10 +3,6 @@
     "reason": "Both the empty fallback and the replacement string fail all supported colour formats and return null.",
     "where": "packages/vlmkit-judge/src/color.ts:33:23 \"\" -> \"Stryker was here!\""
   },
-  "1bzmwjn4dpg": {
-    "reason": "Splitting a string on an equals sign always supplies a first string, including for an empty part.",
-    "where": "packages/vlmkit-judge/src/mobile.ts:21:21 ?. -> ."
-  },
   "1oe1iiv1u4c": {
     "reason": "Empty input still falls through to null. The replacement string cannot match a supported colour either.",
     "where": "packages/vlmkit-judge/src/color.ts:34:13 \"\" -> \"Stryker was here!\""
@@ -18,10 +14,6 @@
   "21b6g6k7l6a": {
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
     "where": "packages/vlmkit-judge/src/color.ts:97:9 c[3] >= 1 -> c[3] > 1"
-  },
-  "235h3m85kbk": {
-    "reason": "Number(undefined) is NaN, so the finite-number check rejects a missing maximum-scale.",
-    "where": "packages/vlmkit-judge/src/mobile.ts:37:7 max !== undefined -> true"
   },
   "5zkkue22mz": {
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
