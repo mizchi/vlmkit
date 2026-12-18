@@ -52,3 +52,6 @@ _flaky_count.txt
 # root-anchored pattern left that copy tracked-able — one `git add -A` from publishing a stale
 # duplicate of the whole site.
 .pages/
+
+# Mutation testing snapshots and reports
+.mutator/

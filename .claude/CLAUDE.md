@@ -2250,6 +2250,11 @@ after the install. Things to know before changing it:
 
 Run tests for a single package: `pnpm --filter @mizchi/vlmkit-core test`. From repo root, `pnpm test` runs all. **Editing a `packages/*/src` file and then running the CLI shows the OLD behavior**: `@mizchi/vlmkit-*` resolves through `exports` to `dist/*.mjs`, so `pnpm build` has to run in between (and never pipe its output to `head` — SIGPIPE leaves a half-deleted `dist/`).
 
+Run `pnpm test:mutation` for pure calculations or add `--since origin/main` to check changed code and tests.
+`tsconfig.mutation.json` lists the source files. Each runs with its adjacent `.test.ts` and needs no build,
+browser or API key. See the [mutation testing report](../docs/reports/2026-12-19-mutator.md) for scope,
+timings and how to review an undetected change.
+
 The `vlmkit-markup` markup-core tests build MoonBit sources on demand and need the `moon` CLI. The module file is `moon.mod`, not `moon.mod.json`: CI installs the latest `moon`, and a release between 2026-10-11 and 2026-10-12 refuses the JSON form (`moon fmt` migrates it, but also reformats every `.mbt`; take only the `moon.mod` it writes). If tests fail with `spawnSync moon ENOENT`, add it to PATH first (it is often installed but not on PATH in sandboxes): `export PATH="$HOME/.moon/bin:$PATH"`. If it is not installed at all: `curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash`. Without it ~138 tests fail on the toolchain rather than on anything real, so install it before trusting a red suite.
 
 **After editing anything under `.claude/skills/`, run `pnpm sync:skills`.** The content lives there once and is copied into two installer packages (`skills/vlmkit/workflows/`, `.apm/skills/vlmkit/`); `tests/skill-package.test.mjs` fails if the three drift, and hand-editing a copy is the wrong repair.

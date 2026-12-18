@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUnusedLocals": false,
+    "noUnusedParameters": false
+  },
+  "include": [
+    "packages/vlmkit-core/src/rect-overlap.ts",
+    "packages/vlmkit-judge/src/color.ts",
+    "packages/vlmkit-judge/src/mobile.ts",
+    "packages/vlmkit-judge/src/persistence.ts",
+    "src/vrt/policy.ts"
+  ]
+}
