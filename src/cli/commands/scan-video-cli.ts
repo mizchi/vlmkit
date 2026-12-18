@@ -310,7 +310,6 @@ function rate(manifest: FramesManifest): string {
 
 function describeSelection(manifest: FramesManifest, streamFrames: number | undefined): string {
   const s = manifest.source.video!.selection;
-  const n = manifest.frames.length;
   if (s.kind === "all") {
     return manifest.source.video!.damaged
       ? "every frame the decoder recovered (packets were lost or the file is cut short: frames may be missing)"

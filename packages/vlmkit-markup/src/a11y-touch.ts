@@ -23,11 +23,8 @@
  *   vlmkit check a11y touch <html-or-url>              # 24x24, WCAG 2.5.8
  *   vlmkit check a11y touch <url> --level AAA          # 44x44, WCAG 2.5.5
  */
-import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { type Page } from "playwright";
-import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
+import { writeFile, mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { DIM, RESET, GREEN, RED, BOLD, CYAN, YELLOW } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import { type PageLoadOptions, pickPageLoad } from "@mizchi/vlmkit-core/page-load.ts";
 import { openSource } from "@mizchi/vlmkit-core/page-open.ts";

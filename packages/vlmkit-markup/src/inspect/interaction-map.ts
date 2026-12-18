@@ -226,8 +226,6 @@ function popupClosedScript(index: number): string {
 // ---------------------------------------------------------------------------
 // Pure helpers
 
-const ROVING_ROLES = new Set(["tab", "radio", "menuitem", "option"]);
-
 /**
  * The wording for each issue kind.
  *

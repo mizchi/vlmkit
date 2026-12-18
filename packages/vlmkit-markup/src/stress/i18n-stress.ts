@@ -24,13 +24,10 @@
  *   vlmkit stress i18n <html> [--inflate 1.4]
  */
 import { writeFile, mkdir } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { type Page } from "playwright";
+import { join, resolve } from "node:path";
 import { DIM, RESET, GREEN, RED, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { applyRuleTiers, hiddenByRuleNote } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";
-import { handleCliError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { type PageLoadOptions, pickPageLoad } from "@mizchi/vlmkit-core/page-load.ts";
 import { openSource, resolveSource } from "@mizchi/vlmkit-core/page-open.ts";
 import { withBrowser } from "@mizchi/vlmkit-core/browser-launch.ts";

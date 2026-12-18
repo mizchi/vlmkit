@@ -2859,6 +2859,7 @@ export function storyboardSummary(
       (e, i) => i === 0 || e.index === undefined || e.index === entries[i - 1]!.index! + 1,
     );
     const atSecond = story.events.filter((e) => e.first.n === 1).map((e) => e.id);
+    const hasGopBoundary = entries.some((_, i) => i > 0 && beginsGop(entries, i));
     if (!flagged) {
       notes.push(
         "No frame says whether it is a keyframe (an import whose timestamp file has no key_frame column): every frame is compared as one GOP, so a keyframe that re-quantizes a still page can read as a change.",
@@ -2867,7 +2868,7 @@ export function storyboardSummary(
       notes.push(
         "The frames are a selection without GOP numbers: a GOP that begins on a frame left out is not seen, so the frame after it can read as a change.",
       );
-    } else if (entries.every((e) => e.key === true) && !entries.some((e, i) => i > 0 && beginsGop(entries, i))) {
+    } else if (entries.every((e) => e.key === true) && !hasGopBoundary) {
       notes.push(
         `Every frame is a keyframe (MJPEG, ProRes, an intra-only encode): the run is one GOP, and a frame is read again only where its step from the state is spread over the picture as a re-encoding's is and the page then holds.${
           atSecond.length > 0
@@ -2875,7 +2876,7 @@ export function storyboardSummary(
             : ""
         }`,
       );
-    } else if (!entries.some((e, i) => i > 0 && beginsGop(entries, i))) {
+    } else if (!hasGopBoundary) {
       // The whole recording, not a span or instants of it (a span from frame 0 that ends inside
       // the first GOP is no shorter recording).
       const selected = video.selection !== undefined && video.selection.kind !== "all";
@@ -2899,7 +2900,7 @@ export function storyboardSummary(
         }
         if (i > 0 && e.key === true) keyed = true;
       });
-      if (!keyed && entries.some((_, i) => i > 0 && beginsGop(entries, i))) unseen++;
+      if (!keyed) unseen++;
     }
     if (unseen > 0) {
       notes.push(

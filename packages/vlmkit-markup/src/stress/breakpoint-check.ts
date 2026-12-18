@@ -30,7 +30,6 @@
  *   vlmkit check breakpoints <html-or-url>
  *   vlmkit check breakpoints <html-or-url> --breakpoints 768,1024 --json
  */
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractBreakpoints } from "@mizchi/vlmkit-capture/viewport-discovery.ts";
 import { withAuthState } from "@mizchi/vlmkit-core/auth-state.ts";

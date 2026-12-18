@@ -35,7 +35,6 @@
  * CLI:
  *   vlmkit check layout <html-or-url> --contract contract.json [--json]
  */
-import { readFile } from "node:fs/promises";
 import { withAuthState } from "@mizchi/vlmkit-core/auth-state.ts";
 import { describeRedirect } from "@mizchi/vlmkit-core/navigation-redirect.ts";
 import { type PageLoadOptions, navigatePage } from "@mizchi/vlmkit-core/page-load.ts";

@@ -31,7 +31,7 @@ import {
   isGitIgnored,
   isGitRepo,
 } from "../run-ledger.ts";
-import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "../terminal-colors.ts";
+import { BOLD, CYAN, DIM, RED, RESET, YELLOW } from "../terminal-colors.ts";
 import type { AnyGateDefinition, Finding, GateContext, GateDefinition, RuleView } from "./contract.ts";
 import { gateCommandString } from "./contract.ts";
 import type { AppliedRules, FindingCounts, RuleSettings } from "./rules.ts";

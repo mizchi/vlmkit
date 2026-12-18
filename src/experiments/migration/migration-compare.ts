@@ -9,7 +9,6 @@
  *   npx tsx src/migration-compare.ts before.html after.html
  *   npx tsx src/migration-compare.ts --dir fixtures/migration/reset-css --baseline normalize.html --variants modern-normalize.html destyle.html no-reset.html
  */
-import { existsSync } from "node:fs";
 import { readFile, writeFile, mkdir, access } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -2402,9 +2401,8 @@ export async function runMigrationCompare(options: MigrationCompareOptions): Pro
               await variantPage.setContent(variantHtml, { waitUntil: "networkidle" });
             }
             if (options.maskSelectors?.length) maskTally.add(await applyMask(variantPage, options.maskSelectors));
-            let variantApplied: AppliedForcedState;
             try {
-              variantApplied = await applyForcedPseudoState(variantPage, { state });
+              await applyForcedPseudoState(variantPage, { state });
             } catch (error) {
               console.log(
                 `  ${YELLOW}State capture failed (variant / ${state} / ${vp.label}): ${String(error)}${RESET}`,

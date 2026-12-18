@@ -19,7 +19,7 @@
 
 import { defineGate } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import type { Finding } from "@mizchi/vlmkit-core/plugin/contract.ts";
-import { readAll, readChoice, readFlag } from "@mizchi/vlmkit-core/arg-reader.ts";
+import { readAll, readFlag } from "@mizchi/vlmkit-core/arg-reader.ts";
 import { UsageError } from "@mizchi/vlmkit-core/cli-error.ts";
 import {
   COLOR_SCHEME_INPUT,

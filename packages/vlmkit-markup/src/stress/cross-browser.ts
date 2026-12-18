@@ -318,7 +318,6 @@ export async function runCrossBrowser(options: CrossBrowserOptions): Promise<Cro
   await writeFile(reportPath, md);
 
   const usable = engineResults.filter((r) => r.status === "ok").length;
-  const skipped = engineResults.filter((r) => r.status === "skipped").length;
 
   console.log(`  ${BOLD}${CYAN}vlmkit diff browsers${RESET}`);
   console.log(`  ${DIM}source: ${options.source}${RESET}`);

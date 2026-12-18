@@ -249,7 +249,7 @@ export function planSeed(css: string, request: SeedRequest): Seed {
     selector: prefix,
     property: picked.property,
     value: picked.value,
-    replacement: mutateValue(picked.property, picked.value, request.seedClass),
+    replacement: mutateValue(picked.value, request.seedClass),
   };
 }
 
@@ -261,7 +261,7 @@ export function planSeed(css: string, request: SeedRequest): Seed {
  * Deletion is the easier case for any differ, so testing only deletion would
  * overstate both arms.
  */
-export function mutateValue(property: string, value: string, seedClass: SeedClass): string {
+export function mutateValue(value: string, seedClass: SeedClass): string {
   if (seedClass === "delete") return "";
   if (seedClass === "colour") {
     // A visible but modest shift: large enough to exceed any threshold, small

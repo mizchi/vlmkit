@@ -2756,7 +2756,6 @@ const KEYBOARD_TYPES = new Set(["keydown", "keyup", "keypress"]);
  */
 const DRAG_SOURCE_TYPES = new Set(["dragstart", "drag", "dragend"]);
 const DRAG_TARGET_TYPES = new Set(["dragenter", "dragover", "dragleave", "drop"]);
-const DRAG_TYPES = new Set([...DRAG_SOURCE_TYPES, ...DRAG_TARGET_TYPES]);
 
 /**
  * The *other* drag: a gesture built from pointer/mouse/touch events rather than the HTML5

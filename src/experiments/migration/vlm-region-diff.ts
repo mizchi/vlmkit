@@ -13,7 +13,6 @@ import {
   resolveRegionElementsTargetUrl,
   type RegionElementRect,
   type RegionElementsViewport,
-  type RegionSelectorMatch,
   type RegionSelectorMatchEvidence,
 } from "@mizchi/vlmkit-markup/region-selector-match.ts";
 import { PNG } from "pngjs";

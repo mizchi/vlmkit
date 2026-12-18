@@ -18,7 +18,6 @@
  * `--advisory` is the opt-out.
  */
 
-import { join } from "node:path";
 import { readAll, readChoice, readFlag } from "@mizchi/vlmkit-core/arg-reader.ts";
 import { parseSelectorAllowRules, selectorAllowHelp } from "../inspect/selector-exemption.ts";
 import {

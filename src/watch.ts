@@ -20,7 +20,7 @@
 
 import { watch as fsWatch } from "node:fs";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve, relative } from "node:path";
 import { STATE_DIR, resolveStatePath } from "@mizchi/vlmkit-core/project-config.ts";
 import {
@@ -28,7 +28,7 @@ import {
   parseMigrationCompareArgs,
   type MigrationCompareReport,
 } from "./experiments/migration/migration-compare.ts";
-import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "@mizchi/vlmkit-core/terminal-colors.ts";
+import { BOLD, CYAN, DIM, GREEN, RED, RESET } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import type { WireframeFixSuggestion } from "./experiments/migration/wireframe-fix-candidates.ts";
 
 const DEBOUNCE_MS = 150;
@@ -232,14 +232,6 @@ export function formatWatchDelta(delta: WatchRunDelta, isFirst: boolean): string
     lines.push(`  ${GREEN}clean — no wireframe suggestions outstanding${RESET}`);
   }
   return lines.join("\n");
-}
-
-interface WatchOptions {
-  args: string[];
-  watchPath: string;
-  outputDir: string;
-  variant: string;
-  baseline: string;
 }
 
 function parseWatchArgs(rawArgs: string[]): { compareArgs: string[]; watchPathOverride?: string } {

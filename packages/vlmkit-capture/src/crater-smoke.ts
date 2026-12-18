@@ -6,7 +6,6 @@
  * connection, viewport/content load, PNG capture, paint tree capture,
  * computed-style capture, and responsive breakpoint discovery.
  */
-import { resolve } from "node:path";
 import { BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW } from "@mizchi/vlmkit-core/terminal-colors.ts";
 import type { RuleView } from "@mizchi/vlmkit-core/plugin/contract.ts";
 import { ruleTier } from "@mizchi/vlmkit-core/plugin/rule-tier.ts";

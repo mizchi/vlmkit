@@ -34,7 +34,6 @@
  *     [--against-bg <#hex>] [--page-palette <png>] [--json] [--fail-on-suspect]
  */
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { PNG } from "pngjs";
 import { extractPaletteFromFile, extractPaletteFromRgba, type PaletteColor } from "../style/palette-extract.ts";
 import { appendRunLedger } from "@mizchi/vlmkit-core/run-ledger.ts";
