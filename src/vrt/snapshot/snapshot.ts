@@ -58,14 +58,54 @@ interface SnapshotResult {
   shiftOnly?: boolean;
 }
 
-function formatSnapshotUsage(): string {
+function formatSnapshotUsage(operation?: string): string {
+  const files = "  --output <dir>   --config <file>   --label <name>";
+  const capture = [files, "  --mask <selectors>   --threshold <number>   --backend local|cloudflare"];
+  switch (operation) {
+    case "approve":
+      return [
+        "Usage: vlmkit snapshot approve [options]",
+        "Replace baselines for all entries in the report, or restrict approval by label.",
+        files,
+      ].join("\n");
+    case "fix-prompt":
+      return [
+        "Usage: vlmkit snapshot fix-prompt [options]",
+        files,
+        "  --format markdown|json   --limit <count>   --min-diff <ratio>   --out <path>",
+      ].join("\n");
+    case "stability":
+      return [
+        "Usage: vlmkit snapshot stability <html-or-url>... [options]",
+        ...capture,
+        "  --iterations <count>   --fp-threshold <ratio>   --fail-above-rate <ratio>   --flipbook",
+      ].join("\n");
+    case "stability-history":
+      return "Usage: vlmkit snapshot stability-history <stability-report.json>... [--out <path>]";
+  }
+
   return [
-    "Usage:",
-    "  vlmkit snapshot <url1> [url2] ... [--output dir] [--label name] [--threshold 0.1] [--fail-on-diff] [--fail-on-new-baseline] [--max-diff-ratio n] [--backend local|cloudflare] [--config vlmkit.config.json]",
-    "  vlmkit snapshot approve [--output dir] [--label name] [--config vlmkit.config.json]",
-    "  vlmkit snapshot fix-prompt [--output dir] [--label name] [--format markdown|json] [--limit n] [--min-diff 0.01] [--out path] [--config vlmkit.config.json]",
-    "  vlmkit snapshot stability <url1> [url2]... [--iterations 3] [--output dir] [--threshold 0.1] [--fp-threshold 0] [--fail-above-rate 0.05] [--config vlmkit.config.json]",
-    "  vlmkit snapshot stability-history <stability-report.json>... [--out path]",
+    "Usage: vlmkit snapshot <html-or-url>... [options]",
+    "Save a baseline on the first run and compare later runs. Omit inputs to use configured routes.",
+    "",
+    "Capture:",
+    ...capture,
+    "",
+    "CI (changes are reported without failing by default):",
+    "  --fail-on-diff           Fail on any difference",
+    "  --max-diff-ratio <n>     Allow up to n per viewport instead of --fail-on-diff",
+    "  --fail-on-new-baseline   Fail after writing a new baseline",
+    "",
+    "Related commands (append --help for options):",
+    "  vlmkit snapshot approve            Replace reviewed baselines",
+    "  vlmkit snapshot fix-prompt         Prepare a repair prompt",
+    "  vlmkit snapshot stability          Measure noise across repeated captures",
+    "  vlmkit snapshot stability-history  Compare stability reports",
+    "  vlmkit snapshot flipbook           Play a sequence of screenshots",
+    "  vlmkit snapshot strip              Combine frames into one image",
+    "  vlmkit snapshot storyboard         Summarize states and events across frames",
+    "  vlmkit snapshot record-har         Record network responses for replay",
+    "  vlmkit snapshot report             Summarize a snapshot report",
   ].join("\n");
 }
 
@@ -503,7 +543,7 @@ async function runDiffFlipbook(options: {
  */
 export async function runSnapshotCli(cliArgs: readonly string[], options: { cwd?: string } = {}): Promise<number> {
   if (cliArgs.length === 0 || cliArgs.includes("--help") || cliArgs.includes("-h") || cliArgs.includes("help")) {
-    console.log(formatSnapshotUsage());
+    console.log(formatSnapshotUsage(cliArgs[0]));
     return cliArgs.length === 0 ? 1 : 0;
   }
 
@@ -575,7 +615,7 @@ export async function runSnapshotCli(cliArgs: readonly string[], options: { cwd?
 
   const urls = parsed.urls;
   if (urls.length === 0) {
-    console.log(formatSnapshotUsage());
+    console.log(formatSnapshotUsage(cliArgs[0]));
     throw new Error("No snapshot URLs provided. Pass URLs directly or configure routes in vlmkit.config.json.");
   }
   const labels = parsed.labels;

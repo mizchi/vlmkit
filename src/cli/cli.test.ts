@@ -40,14 +40,56 @@ describe("vlmkit CLI tree (cac-based)", () => {
     assert.match(r.stdout, new RegExp(`vlmkit/${PACKAGE_VERSION.replaceAll(".", "\\.")}`));
   });
 
-  it("`vlmkit --help` stays a compact command index", () => {
-    const r = runVrt(["--help"]);
-    assert.equal(r.status, 0);
-    assert.ok(r.stdout.split("\n").length <= 60, "root help should fit in one terminal screen");
-    assert.doesNotMatch(r.stdout, /CHECK THE PAGE YOU JUST WROTE OR EDITED/);
-    assert.match(r.stdout, /Run `vlmkit <command> --help`/);
-    assert.match(r.stdout, /check/);
-    assert.match(r.stdout, /snapshot/);
+  it("root help shows just the everyday calls, with a way to find everything else", () => {
+    for (const args of [[], ["--help"], ["-h"]]) {
+      const r = runVrt(args);
+      assert.equal(r.status, 0);
+      assert.ok(r.stdout.split("\n").length <= 16);
+      assert.deepEqual(r.stdout.match(/^  vlmkit .+$/gm), [
+        "  vlmkit check integrity <html-or-url>",
+        "  vlmkit snapshot <html-or-url>",
+        "  vlmkit diff png <baseline.png> <current.png>",
+      ]);
+      assert.match(r.stdout, /Advanced.*vlmkit help/);
+    }
+  });
+
+  for (const [command, effect, option] of [
+    ["check integrity", ".vlmkit/run-ledger.jsonl", "--wait-until"],
+    ["snapshot", "test-results/snapshots", "--fail-on-diff"],
+    ["diff png", "test-results/png-diff", "--threshold"],
+  ] as const) {
+    it(`${command} -h shows effects, --help retains the full options`, () => {
+      const brief = runVrt([...command.split(" "), "-h"]);
+      assert.equal(brief.status, 0);
+      assert.ok(brief.stdout.includes(effect));
+      assert.ok(brief.stdout.includes(`vlmkit ${command} --help`));
+      assert.deepEqual(brief.stdout.match(/--[a-z-]+/g), ["--help"]);
+      const full = runVrt([...command.split(" "), "--help"]);
+      assert.equal(full.status, 0);
+      assert.ok(full.stdout.includes(option));
+      assert.doesNotMatch(full.stdout, /--some-flag/);
+    });
+  }
+
+  it("snapshot help only offers options used by the selected operation", () => {
+    const capture = runVrt(["snapshot", "--help"]);
+    assert.match(capture.stdout, /--mask/);
+    assert.doesNotMatch(capture.stdout, /--iterations|--min-diff/);
+    const approval = runVrt(["snapshot", "approve", "--help"]);
+    assert.match(approval.stdout, /--label/);
+    assert.match(approval.stdout, /all.*report/i);
+    assert.doesNotMatch(approval.stdout, /--fail-on-diff|--threshold|--iterations/);
+    const stability = runVrt(["snapshot", "stability", "--help"]);
+    assert.match(stability.stdout, /--iterations/);
+    assert.doesNotMatch(stability.stdout, /--fail-on-diff|--min-diff/);
+  });
+
+  it("snapshot help also lists commands routed outside the capture parser", () => {
+    const r = runVrt(["snapshot", "--help"]);
+    for (const subcommand of ["flipbook", "strip", "storyboard", "record-har", "report"]) {
+      assert.ok(r.stdout.includes(`vlmkit snapshot ${subcommand}`), subcommand);
+    }
   });
 
   it("`vlmkit diff` (group, no leaf) prints group usage", () => {
