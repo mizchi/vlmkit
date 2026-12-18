@@ -7,6 +7,14 @@
     "reason": "When the rounded weights already sum to the target, proportional allocation returns each weight exactly. A zero sum gives all zeros either way.",
     "where": "packages/vlmkit-core/src/diff-regions.ts:16:7 totalWeight === target -> false"
   },
+  "18t5jmxuio7": {
+    "reason": "With zero width or height the pixel loop reads nothing. The zero absolute sum returns the same zero peak and false edge flag.",
+    "where": "packages/vlmkit-judge/src/edge-noise.ts:26:17 h <= 0 -> h < 0"
+  },
+  "1mdr2d2treh": {
+    "reason": "With zero width or height the pixel loop reads nothing. The zero absolute sum returns the same zero peak and false edge flag.",
+    "where": "packages/vlmkit-judge/src/edge-noise.ts:26:7 w <= 0 -> w < 0"
+  },
   "1qslduv30k5": {
     "reason": "For a nonnegative start, truncation is floor. For a negative start, both rounded values are clamped to zero.",
     "where": "packages/vlmkit-ai/src/zoom-geometry.ts:136:54 floor -> trunc"
@@ -23,6 +31,14 @@
     "reason": "An opaque layer overwrites every channel from earlier layers in painting order. Visiting more finite backgrounds cannot change the result.",
     "where": "packages/vlmkit-judge/src/color.ts:117:9 c[3] >= 1 -> false"
   },
+  "76duxqvro": {
+    "reason": "Reversing every RGB sum negates the signed total and each window sum. Both comparisons and the peak channel change use absolute magnitudes.",
+    "where": "packages/vlmkit-judge/src/edge-noise.ts:44:9 delta += channel -> delta -= channel"
+  },
+  "98mq3ae9e6": {
+    "reason": "Negating the accumulated signed total leaves its absolute value unchanged.",
+    "where": "packages/vlmkit-judge/src/edge-noise.ts:47:7 signed += delta -> signed -= delta"
+  },
   "9cupgajq2s": {
     "reason": "For finite RGBA channels and alpha in [0, 1], compositing an extra transparent layer leaves every channel unchanged.",
     "where": "packages/vlmkit-judge/src/color.ts:116:9 c[3] > 0 -> true"
@@ -38,6 +54,14 @@
   "tbjm8t0tq1": {
     "reason": "For finite RGBA channels and alpha in [0, 1], compositing an extra transparent layer leaves every channel unchanged.",
     "where": "packages/vlmkit-judge/src/color.ts:116:9 c[3] > 0 -> c[3] >= 0"
+  },
+  "w96mwizmcp": {
+    "reason": "Subtracting each pixel or each row negates the entire summed-area table. Only the absolute value of each window sum is used.",
+    "where": "packages/vlmkit-judge/src/edge-noise.ts:50:39 sat[y * stride + x + 1]! + row -> sat[y * stride + x + 1]! - row"
+  },
+  "whz0vi64k8": {
+    "reason": "Subtracting each pixel or each row negates the entire summed-area table. Only the absolute value of each window sum is used.",
+    "where": "packages/vlmkit-judge/src/edge-noise.ts:49:7 row += delta -> row -= delta"
   },
   "xp04z9suk2": {
     "reason": "Half an array length is nonnegative. Floor and truncation always give the same median index.",
