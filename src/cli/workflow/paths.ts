@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
@@ -45,3 +46,12 @@ export const OUTPUT_DIR = join(PROJECT_ROOT, "output");
 export const REPORT_PATH = join(PROJECT_ROOT, "vrt-report.json");
 export const EXPECTATION_PATH = join(PROJECT_ROOT, "expectation.json");
 export const SPEC_PATH = join(PROJECT_ROOT, "spec.json");
+
+export async function listFiles(dir: string, suffix: string): Promise<string[]> {
+  try {
+    const entries = await readdir(dir);
+    return entries.filter((e) => e.endsWith(suffix));
+  } catch {
+    return [];
+  }
+}

@@ -16,13 +16,13 @@
  *   expect    -- generate expectation.json from current diff
  */
 
-import { join } from "node:path";
-import { readFile, readdir, mkdir, cp, rm } from "node:fs/promises";
+import { readFile, mkdir, cp, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { runVerifyPipeline, type VerifyPaths } from "./workflow/verify.ts";
 import { runGraph, runAffected } from "./workflow/graph.ts";
 import { runIntrospect, runSpecVerify, runExpect, type SpecPaths } from "./workflow/spec.ts";
 import {
+  listFiles,
   PROJECT_ROOT,
   BASELINES_DIR,
   SNAPSHOTS_DIR,
@@ -375,17 +375,6 @@ async function report(): Promise<number> {
     }
   }
   return 0;
-}
-
-// ---- Helpers ----
-
-async function listFiles(dir: string, suffix: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir);
-    return entries.filter((e) => e.endsWith(suffix));
-  } catch {
-    return [];
-  }
 }
 
 // ---- Main ----

@@ -27,6 +27,7 @@ import type {
   VrtExpectation,
   ChangeIntent,
 } from "@mizchi/vlmkit-core/types.ts";
+import { listFiles } from "./paths.ts";
 
 export interface VerifyPaths {
   projectRoot: string;
@@ -282,15 +283,4 @@ export async function runVerifyPipeline(paths: VerifyPaths): Promise<VerifyResul
     passed: rejected === 0 && failedQuality === 0,
     needsReview: escalated > 0,
   };
-}
-
-import { readdir } from "node:fs/promises";
-
-async function listFiles(dir: string, suffix: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir);
-    return entries.filter((e) => e.endsWith(suffix));
-  } catch {
-    return [];
-  }
 }
