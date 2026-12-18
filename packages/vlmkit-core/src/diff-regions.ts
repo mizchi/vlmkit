@@ -4,35 +4,34 @@ export function normalizeVrtDiffRegions(diff: VrtDiff): DiffRegion[] {
   const normalizedPixels = normalizeVrtDiffRegionPixels(diff);
   return diff.regions.map((region, index) => ({
     ...region,
-    diffPixelCount: normalizedPixels[index] ?? 0,
+    diffPixelCount: normalizedPixels[index]!,
   }));
 }
 
 export function normalizeVrtDiffRegionPixels(diff: VrtDiff): number[] {
-  if (diff.regions.length === 0) return [];
-
   const target = Math.max(0, Math.round(diff.diffPixels));
   const rawWeights = diff.regions.map((region) => Math.max(0, Math.round(region.diffPixelCount)));
-  const totalWeight = rawWeights.reduce((sum, weight) => sum + weight, 0);
-
-  if (target === 0) {
-    return rawWeights.map(() => 0);
-  }
+  let totalWeight = rawWeights.reduce((sum, weight) => sum + weight, 0);
 
   if (totalWeight === target) {
     return rawWeights;
   }
 
   if (totalWeight === 0) {
-    return distributeEvenly(target, diff.regions.length);
+    // Equal weights spread the count evenly, with spare pixels going to earlier regions.
+    rawWeights.fill(1);
+    totalWeight = rawWeights.length;
   }
 
-  const exactShares = rawWeights.map((weight) => (target * weight) / totalWeight);
-  const normalized = exactShares.map((share) => Math.floor(share));
+  // Individual counts fit in numbers, but their products can exceed MAX_SAFE_INTEGER.
+  const denominator = BigInt(totalWeight);
+  const numerators = rawWeights.map((weight) => BigInt(target) * BigInt(weight));
+  const normalized = numerators.map((n) => Number(n / denominator));
   let remainder = target - normalized.reduce((sum, value) => sum + value, 0);
 
-  const byFraction = exactShares
-    .map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+  // Compare integer remainders so exact ties retain input order even across different whole shares.
+  const byFraction = numerators
+    .map((n, index) => ({ index, fraction: Number(n % denominator) }))
     .sort((left, right) => right.fraction - left.fraction);
 
   for (const entry of byFraction) {
@@ -52,16 +51,4 @@ export function createScopedVrtDiff(diff: VrtDiff, region: DiffRegion): VrtDiff 
     regions: [region],
     heatmapPath: undefined,
   };
-}
-
-function distributeEvenly(total: number, count: number): number[] {
-  const base = Math.floor(total / count);
-  let remainder = total - base * count;
-  return Array.from({ length: count }, () => {
-    if (remainder > 0) {
-      remainder--;
-      return base + 1;
-    }
-    return base;
-  });
 }
