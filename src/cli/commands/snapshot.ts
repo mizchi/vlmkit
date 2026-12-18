@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { UsageError } from "@mizchi/vlmkit-core/cli-error.ts";
 import { resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
-import { snapshotFailures, type SnapshotFailureOptions, type SnapshotSummaryEntry } from "../../vrt/policy.ts";
 
 /**
  * Accept local file paths as snapshot sources: `vlmkit snapshot page.html`
@@ -16,11 +15,6 @@ export function toSnapshotUrl(source: string, cwd = process.cwd()): string {
   if (!source || /^(https?|file):\/\//i.test(source)) return source;
   const path = resolvePath(cwd, source);
   return existsSync(path) ? pathToFileURL(path).href : source;
-}
-
-export interface SnapshotFailureResult {
-  exitCode: number;
-  reasons: string[];
 }
 
 export interface SnapshotRouteConfig {
@@ -472,27 +466,6 @@ export function parseSnapshotCliArgs(
   }
 
   return { ...common, ...captureTargets(positional), mode: "capture" };
-}
-
-export function determineSnapshotExitCode(
-  results: SnapshotSummaryEntry[],
-  options: SnapshotFailureOptions,
-): SnapshotFailureResult {
-  const reasons = snapshotFailures(results, options).map((failure) => {
-    switch (failure.kind) {
-      case "new-baseline":
-        return "New baseline detected while --fail-on-new-baseline is enabled";
-      case "diff":
-        return "Diff detected while --fail-on-diff is enabled";
-      case "ratio":
-        return `Max diff ratio exceeded: ${failure.label} ${failure.viewport} is ${(failure.ratio * 100).toFixed(2)}%`;
-    }
-  });
-
-  return {
-    exitCode: reasons.length > 0 ? 1 : 0,
-    reasons,
-  };
 }
 
 function parseSnapshotRoutes(value: unknown): SnapshotRouteConfig[] {

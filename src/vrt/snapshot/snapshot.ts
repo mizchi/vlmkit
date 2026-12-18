@@ -15,12 +15,8 @@ import { DIM, RESET, GREEN, RED, YELLOW, CYAN, BOLD, hr } from "@mizchi/vlmkit-c
 import { applyMask, formatMaskProblems, MaskTally } from "@mizchi/vlmkit-core/mask.ts";
 import { appendRunLedger } from "@mizchi/vlmkit-core/run-ledger.ts";
 import { approveSnapshotsFromReport } from "./approve.ts";
-import {
-  determineSnapshotExitCode,
-  parseSnapshotCliArgs,
-  parseSnapshotConfig,
-  type SnapshotConfig,
-} from "../../cli/commands/snapshot.ts";
+import { determineSnapshotExitCode } from "../../cli/report-status.ts";
+import { parseSnapshotCliArgs, parseSnapshotConfig, type SnapshotConfig } from "../../cli/commands/snapshot.ts";
 import {
   extractSnapshotFixTasks,
   formatSnapshotFixPromptJson,

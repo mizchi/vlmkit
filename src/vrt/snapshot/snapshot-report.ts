@@ -2,7 +2,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isCliEntry } from "@mizchi/vlmkit-core/plugin/cli-entry.ts";
 import { dirname } from "node:path";
-import { evaluationExitStatus, type EvaluationRates, type EvaluationThresholds } from "../policy.ts";
+import { evaluationExitStatus, reportExitStatus, type ReportExitStatus } from "../../cli/report-status.ts";
+import type { EvaluationRates, EvaluationThresholds } from "../policy.ts";
 
 export interface SnapshotReportEntry {
   label: string;
@@ -90,10 +91,7 @@ export interface SnapshotStatusMatrixOptions {
   viewports?: string[];
 }
 
-export interface SnapshotReportExitStatus {
-  exitCode: number;
-  reasons: string[];
-}
+export type SnapshotReportExitStatus = ReportExitStatus;
 
 export interface SnapshotReportThresholdOptions {
   maxFalsePositiveRate?: number;
@@ -340,10 +338,7 @@ export function determineSnapshotReportExitStatus(
     );
   }
 
-  return {
-    exitCode: reasons.length > 0 ? 1 : 0,
-    reasons,
-  };
+  return reportExitStatus(reasons);
 }
 
 export function determineSnapshotReportEvaluationExitStatus(

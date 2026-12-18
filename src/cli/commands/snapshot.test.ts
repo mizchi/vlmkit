@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vite-plus/test";
+import { determineSnapshotExitCode } from "../report-status.ts";
 import {
   parseSnapshotCliArgs,
   parseSnapshotConfig,
-  determineSnapshotExitCode,
   resolveSnapshotLabels,
   toSnapshotUrl,
   urlToSnapshotLabel,

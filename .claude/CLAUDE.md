@@ -2173,7 +2173,7 @@ is an OpenRouter catalogue prefix. Setting
   Keep them out of barrels, public help, examples and references. Existing published imports
   and flags need a compatibility review before removal.
 - Parse arguments, resolve paths, perform I/O and map results to exit codes at the CLI boundary.
-  Domain policy accepts data and returns typed outcomes. See `src/vrt/snapshot/policy.ts` and
+  Domain policy accepts data and returns typed outcomes. See `src/vrt/policy.ts`, `src/cli/report-status.ts` and
   the [v0.29.0 interface review](../docs/reports/2026-12-18-interface-tiers.md).
 
 ## Package Layout

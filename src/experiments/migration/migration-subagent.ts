@@ -12,7 +12,8 @@ import {
   type SelectedMigrationFixTarget,
 } from "./migration-fix-loop-core.ts";
 import type { MigrationFixCandidate } from "./migration-fix-candidates.ts";
-import { evaluationExitStatus, type EvaluationRates, type EvaluationThresholds } from "../../vrt/policy.ts";
+import { evaluationExitStatus, type ReportExitStatus } from "../../cli/report-status.ts";
+import type { EvaluationRates, EvaluationThresholds } from "../../vrt/policy.ts";
 
 export interface MigrationSubagentTask {
   variant: string;
@@ -48,10 +49,7 @@ export interface MigrationSubagentEvaluationSummary extends EvaluationRates {
   variants: MigrationSubagentVariantEvaluation[];
 }
 
-export interface MigrationSubagentExitStatus {
-  exitCode: number;
-  reasons: string[];
-}
+export type MigrationSubagentExitStatus = ReportExitStatus;
 
 export type MigrationSubagentThresholdOptions = EvaluationThresholds;
 
