@@ -64,6 +64,8 @@ export function diffPalettes(
   options: DiffPaletteOptions = {},
 ): PaletteDiff {
   const maxDist = options.maxDistance ?? DEFAULT_MAX_DISTANCE;
+  // Bucket jitter may hide a duplicate near a consumed color, never a gap outside a tighter radius.
+  const jitter = Math.min(DEFAULT_MAX_DISTANCE, maxDist);
   const minReportShare = options.minReportShare ?? DEFAULT_MIN_REPORT_SHARE;
 
   // Greedy nearest-neighbor matching. Variant colors are "consumed" so
@@ -76,10 +78,10 @@ export function diffPalettes(
   for (const b of baseline) {
     let bestIdx = -1;
     let bestDist = Infinity;
-    let bestUnconsumed = Infinity;
+    let nearest = Infinity;
     for (let i = 0; i < variant.length; i++) {
       const d = dist(b, variant[i]!);
-      if (d < bestUnconsumed) bestUnconsumed = d;
+      nearest = Math.min(nearest, d);
       if (variantUsed.has(i)) continue;
       if (d < bestDist) {
         bestDist = d;
@@ -90,13 +92,8 @@ export function diffPalettes(
       variantUsed.add(bestIdx);
       matched.push({ baseline: b, variant: variant[bestIdx]!, distance: bestDist });
       baselineMatchedShare += b.share;
-    } else if (b.share >= minReportShare && bestUnconsumed >= 12) {
-      // Drop entries whose nearest unconsumed neighbor is within 12 RGB
-      // units: those are bucket-boundary jitter (the same color in a
-      // different histogram bin), not real palette gaps. Subagent
-      // dogfood: "missing entries flagged as nearest=8 are noise — the
-      // tool knows yet still surfaces them."
-      onlyInBaseline.push({ ...b, nearestNeighborDistance: bestUnconsumed });
+    } else if (b.share >= minReportShare && nearest >= jitter) {
+      onlyInBaseline.push({ ...b, nearestNeighborDistance: nearest });
     }
   }
 
@@ -110,10 +107,9 @@ export function diffPalettes(
     if (variant[i]!.share >= minReportShare) {
       let nearest = Infinity;
       for (const b of baseline) {
-        const d = dist(b, variant[i]!);
-        if (d < nearest) nearest = d;
+        nearest = Math.min(nearest, dist(b, variant[i]!));
       }
-      if (nearest >= 12) {
+      if (nearest >= jitter) {
         onlyInVariant.push({ ...variant[i]!, nearestNeighborDistance: nearest });
       }
     }

@@ -18,6 +18,52 @@ function mb(over: Partial<MatchedBbox>): MatchedBbox {
 }
 
 describe("buildGeometryProfiles", () => {
+  it("never calls identical spreads a mismatch, even at zero tolerance", () => {
+    const [profile] = buildGeometryProfiles([{ viewport: "mobile", matches: [mb({})] }], { minSpreadDelta: 0 });
+    assert.equal(profile!.responsiveMismatch, undefined);
+  });
+
+  it("ignores a 29px difference by default but lets the caller lower the threshold", () => {
+    const base = mb({});
+    const captures = [
+      { viewport: "mobile", matches: [base] },
+      { viewport: "desktop", matches: [mb({ baseline: { ...base.baseline, width: 129 } })] },
+    ];
+    assert.equal(buildGeometryProfiles(captures)[0]!.responsiveMismatch, undefined);
+    assert.equal(buildGeometryProfiles(captures, { minSpreadDelta: 0 })[0]!.responsiveMismatch?.axis, "width");
+    assert.equal(buildGeometryProfiles(captures, { minSpreadDelta: 29 })[0]!.responsiveMismatch?.axis, "width");
+  });
+
+  it("uses the largest spread difference, preferring width on a tie at the cutoff", () => {
+    const base = mb({});
+    const resized = (rank: number, width: number) =>
+      mb({
+        rank,
+        baseline: { ...base.baseline, width, height: 110 },
+        variant: { ...base.variant, width: 110, height: 140 },
+      });
+    const captures = [
+      { viewport: "desktop", matches: [resized(1, 120), resized(0, 140)] },
+      { viewport: "mobile", matches: [mb({ rank: 1 }), base] },
+    ];
+    const profiles = buildGeometryProfiles(captures);
+    assert.deepEqual(
+      profiles.map((p) => p.rank),
+      [0, 1],
+    );
+    const width = profiles[0]!.responsiveMismatch!;
+    assert.equal(width.axis, "width");
+    assert.equal(width.baselineSpread, 40);
+    assert.equal(width.variantSpread, 10);
+    assert.match(width.interpretation, /baseline component width varies by 40px.*variant only by 10px/);
+    const height = profiles[1]!.responsiveMismatch!;
+    assert.equal(height.axis, "height");
+    assert.equal(height.baselineSpread, 10);
+    assert.equal(height.variantSpread, 40);
+    assert.match(height.interpretation, /variant component height varies by 40px.*baseline only by 10px/);
+    assert.equal(buildGeometryProfiles(captures, { minSpreadDelta: 31 })[1]!.responsiveMismatch, undefined);
+  });
+
   it("flags responsive-width mismatch (baseline shrinks, variant doesn't)", () => {
     const perVp = [
       {
