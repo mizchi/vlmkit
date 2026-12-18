@@ -94,6 +94,11 @@ test("minHeldSamples raises the bar", () => {
   assert.equal(tierByPersistence(samples, new Set(), { minHeldSamples: 3 })[0]!.tier, "transient");
 });
 
+test("zero thresholds let one observation qualify as held", () => {
+  const rows = tierByPersistence([at(250, "a")], new Set(), { minHeldSamples: 0, minHeldMs: 0 });
+  assert.equal(rows[0]!.tier, "held");
+});
+
 test("a key repeated within one instant counts once", () => {
   const rows = tierByPersistence([
     {
@@ -134,6 +139,12 @@ test("timelineInstants includes 5000ms and keeps at most 12 samples by default",
   assert.deepEqual(timelineInstants([{ ...edge, startMs: 5000 }]), [0, 5000]);
   const many = Array.from({ length: 6 }, (_, i) => ({ startMs: i * 200, durationMs: 100, iterations: 1 }));
   assert.equal(timelineInstants(many).length, 12);
+});
+
+test("a zero time cap keeps only the origin, while a zero sample limit keeps both endpoints", () => {
+  const animations = [{ startMs: 100, durationMs: 400, iterations: 1 }];
+  assert.deepEqual(timelineInstants(animations, { capMs: 0 }), [0]);
+  assert.deepEqual(timelineInstants(animations, { maxInstants: 0 }), [0, 499]);
 });
 
 test("timelineInstants: an infinite animation contributes one iteration; the cap and the count hold", () => {

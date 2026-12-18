@@ -1,4 +1,16 @@
 {
+  "17zhib5mdm8": {
+    "reason": "Validated positive dimensions and scale give a nonnegative length. Flooring and truncating it return the same pixel count.",
+    "where": "packages/vlmkit-ai/src/zoom-geometry.ts:92:50 floor -> trunc"
+  },
+  "18om3i0rz5k": {
+    "reason": "When the rounded weights already sum to the target, proportional allocation returns each weight exactly. A zero sum gives all zeros either way.",
+    "where": "packages/vlmkit-core/src/diff-regions.ts:16:7 totalWeight === target -> false"
+  },
+  "1qslduv30k5": {
+    "reason": "For a nonnegative start, truncation is floor. For a negative start, both rounded values are clamped to zero.",
+    "where": "packages/vlmkit-ai/src/zoom-geometry.ts:136:54 floor -> trunc"
+  },
   "1xqib8j5gxc": {
     "reason": "Zero is already in the set before sampling. Excluding an animation instant of exactly zero leaves the same timeline.",
     "where": "packages/vlmkit-judge/src/persistence.ts:112:11 t >= 0 -> t > 0"
@@ -15,6 +27,10 @@
     "reason": "For finite RGBA channels and alpha in [0, 1], compositing an extra transparent layer leaves every channel unchanged.",
     "where": "packages/vlmkit-judge/src/color.ts:116:9 c[3] > 0 -> true"
   },
+  "9hhr2ejw7f": {
+    "reason": "When the rounded weights already sum to the target, proportional allocation returns each weight exactly. A zero sum gives all zeros either way.",
+    "where": "packages/vlmkit-core/src/diff-regions.ts:16:31 { return rawWeights; } -> {}"
+  },
   "qs4jp74xc3": {
     "reason": "Testing a missing directive coerces undefined to the string 'undefined', which cannot match the anchored no-or-zero pattern.",
     "where": "packages/vlmkit-judge/src/mobile.ts:34:7 scalable !== undefined -> true"
@@ -26,5 +42,9 @@
   "xp04z9suk2": {
     "reason": "Half an array length is nonnegative. Floor and truncation always give the same median index.",
     "where": "packages/vlmkit-judge/src/mobile.ts:88:22 floor -> trunc"
+  },
+  "xrwzgechje": {
+    "reason": "A mismatch requires a positive difference on the selected axis, so the two spreads cannot be equal here.",
+    "where": "packages/vlmkit-markup/src/component/component-geometry.ts:105:11 baselineS > variantS -> baselineS >= variantS"
   }
 }

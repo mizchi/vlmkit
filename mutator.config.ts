@@ -7,7 +7,7 @@ export default defineConfig({
   failOnSurvived: true,
   vitestConfig: "vitest.mutation.config.ts",
   typecheckTsconfig: "tsconfig.mutation.json",
-  plugins: ["./scripts/mutation-numeric.mjs"],
+  plugins: ["./scripts/mutation-numeric.mjs", "./scripts/mutation-options.mjs"],
   maxWorkers: 4,
   skipHangs: true,
 });
