@@ -43,10 +43,10 @@ export type ZoomCoordinates = "pixels" | "normalized";
 export function toViewBox(box: Box, view: Size, coordinates: ZoomCoordinates): Box {
   if (coordinates === "pixels") return box;
   return {
-    x1: (box.x1 / 1000) * view.width,
-    y1: (box.y1 / 1000) * view.height,
-    x2: (box.x2 / 1000) * view.width,
-    y2: (box.y2 / 1000) * view.height,
+    x1: (box.x1 * view.width) / 1000,
+    y1: (box.y1 * view.height) / 1000,
+    x2: (box.x2 * view.width) / 1000,
+    y2: (box.y2 * view.height) / 1000,
   };
 }
 
@@ -68,11 +68,7 @@ export interface Box {
  * that already fits is returned unchanged, so a small screenshot is shown at 1:1.
  */
 export function fitToBudget(size: Size, budget: ImageBudget = DEFAULT_IMAGE_BUDGET): Size {
-  const { width, height } = size;
-  if (width <= 0 || height <= 0) throw new RangeError(`not an image size: ${width}x${height}`);
-  const scale = Math.min(1, budget.maxEdge / Math.max(width, height), Math.sqrt(budget.maxPixels / (width * height)));
-  if (scale >= 1) return { width, height };
-  return scaled(size, scale);
+  return scaleToBudget(size, budget, 1);
 }
 
 /**
@@ -82,19 +78,19 @@ export function fitToBudget(size: Size, budget: ImageBudget = DEFAULT_IMAGE_BUDG
  * original pixel several of the model's, which is what lets it read an 8px gap.)
  */
 export function zoomSize(crop: Size, budget: ImageBudget = DEFAULT_IMAGE_BUDGET): Size {
-  const scale = Math.min(
-    budget.maxEdge / Math.max(crop.width, crop.height),
-    Math.sqrt(budget.maxPixels / (crop.width * crop.height)),
-  );
-  return scaled(crop, scale);
+  return scaleToBudget(crop, budget, Infinity);
 }
 
-/** Floor with a hair of tolerance: 3000 × (1568 / 3000) is 1567.9999… in floating point, and it means 1568. */
-function scaled(size: Size, scale: number): Size {
-  return {
-    width: Math.max(1, Math.floor(size.width * scale + 1e-6)),
-    height: Math.max(1, Math.floor(size.height * scale + 1e-6)),
-  };
+function scaleToBudget({ width, height }: Size, { maxEdge, maxPixels }: ImageBudget, maxScale: number): Size {
+  if (![width, height, maxEdge, maxPixels].every((n) => Number.isFinite(n) && n >= 1)) {
+    throw new RangeError("Image size and budget must be finite and allow at least one pixel");
+  }
+  // Even a very thin crop costs one pixel per row or column after rounding.
+  const edge = Math.min(maxEdge, maxPixels);
+  const scale = Math.min(maxScale, edge / Math.max(width, height), Math.sqrt(maxPixels / (width * height)));
+  // Correct roundoff at integer boundaries such as 22 × (15 / 22).
+  const scaled = (n: number) => Math.max(1, Math.floor(n * scale * (1 + Number.EPSILON)));
+  return { width: scaled(width), height: scaled(height) };
 }
 
 export type BoxProblem = { ok: false; reason: string };
@@ -108,11 +104,12 @@ export type BoxProblem = { ok: false; reason: string };
 export function clampBox(box: Box, view: Size): { ok: true; box: Box } | BoxProblem {
   const nums = [box.x1, box.y1, box.x2, box.y2];
   if (!nums.every((n) => Number.isFinite(n))) return { ok: false, reason: "coordinates must be numbers" };
+  const clamp = (n: number, limit: number) => Math.max(0, Math.min(Math.round(n), limit));
   const clamped = {
-    x1: Math.max(0, Math.min(Math.round(box.x1), view.width)),
-    y1: Math.max(0, Math.min(Math.round(box.y1), view.height)),
-    x2: Math.max(0, Math.min(Math.round(box.x2), view.width)),
-    y2: Math.max(0, Math.min(Math.round(box.y2), view.height)),
+    x1: clamp(box.x1, view.width),
+    y1: clamp(box.y1, view.height),
+    x2: clamp(box.x2, view.width),
+    y2: clamp(box.y2, view.height),
   };
   if (clamped.x1 >= clamped.x2 || clamped.y1 >= clamped.y2) {
     return {
@@ -129,11 +126,14 @@ export function clampBox(box: Box, view: Size): { ok: true; box: Box } | BoxProb
  * box's edge is kept, and never returns an empty box.
  */
 export function viewBoxToOriginal(box: Box, view: Size, original: Size): Box {
-  const sx = original.width / view.width;
-  const sy = original.height / view.height;
-  const x1 = Math.max(0, Math.floor(box.x1 * sx));
-  const y1 = Math.max(0, Math.floor(box.y1 * sy));
-  const x2 = Math.min(original.width, Math.max(x1 + 1, Math.ceil(box.x2 * sx)));
-  const y2 = Math.min(original.height, Math.max(y1 + 1, Math.ceil(box.y2 * sy)));
+  const [x1, x2] = projectSpan(box.x1, box.x2, view.width, original.width);
+  const [y1, y2] = projectSpan(box.y1, box.y2, view.height, original.height);
   return { x1, y1, x2, y2 };
+}
+
+function projectSpan(start: number, end: number, view: number, original: number): [number, number] {
+  // Multiply before dividing so an exact pixel boundary stays exact.
+  const lo = Math.min(original - 1, Math.max(0, Math.floor((start * original) / view)));
+  const hi = Math.min(original, Math.max(lo + 1, Math.ceil((end * original) / view)));
+  return [lo, hi];
 }
