@@ -2026,8 +2026,11 @@ vlmkit inspect smoke --url http://localhost:3000/ --max-actions 20 --record-vide
 # → videos/<hash>.webm
 ```
 
-Common flags: `--delay <ms>` controls per-frame duration (default 700),
-`--no-loop` stops at the last frame, `--no-autoplay` opens paused.
+With PNG paths, `--out` names one HTML file. Use `--no-loop` to stop at
+the last frame or `--no-autoplay` to open paused. Without PNG paths,
+`--output` selects the directory containing `snapshot-report.json` and
+`--flipbook-out` sets the destination directory. Both modes accept
+`--delay <ms>` (default 700).
 
 #### Agent-friendly diff summary
 

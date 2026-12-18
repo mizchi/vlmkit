@@ -136,7 +136,6 @@ const SPECS: Record<string, Spec> = {
   migrationSubagent: spec("migration-subagent", () => import("../experiments/migration/migration-subagent.ts")),
   elementCompare: spec("element-compare", () => import("@mizchi/vlmkit-core/element-compare.ts")),
   smokeRunner: spec("smoke-runner", () => import("@mizchi/vlmkit-markup/inspect/smoke-runner.ts")),
-  flipbook: spec("flipbook-cli", () => import("./commands/flipbook-cli.ts")),
   strip: spec("strip-cli", () => import("./commands/strip-cli.ts")),
   storyboard: spec("storyboard-cli", () => import("./commands/storyboard-cli.ts")),
   checkAuto: spec("check-auto", () => import("./commands/auto-cli.ts")),
@@ -527,18 +526,11 @@ Run \`vlmkit <command> --help\` for subcommands, options, and examples.`);
   }
 
   // Snapshot / workflow / bench / api / report / skill (single-token).
-  // `vlmkit snapshot flipbook ...` is special-cased to delegate directly
-  // to the flipbook CLI (snapshot.ts doesn't have a `flipbook` mode).
   cli
     .command("snapshot [...args]", "Multi-viewport snapshot baseline + diff")
     .allowUnknownOptions()
     .action(async () => {
       const rest = passThrough(argv, ["snapshot"]);
-      if (rest[0] === "flipbook") {
-        await delegate(SPECS.flipbook, rest.slice(1));
-        return;
-      }
-      // The still-image sibling of `flipbook`: one PNG instead of an HTML player.
       if (rest[0] === "strip") {
         await delegate(SPECS.strip, rest.slice(1));
         return;

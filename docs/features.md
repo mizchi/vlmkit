@@ -52,7 +52,7 @@ Use `vlmkit <command> --help` for the options in your installed version.
 | `vlmkit check animation <page>` | Each animation sampled on a held clock: does it show, settle, honour reduced motion. `--virtual-time` measures rAF / timer motion; `--frames` and `--strip` keep the frames |
 | `vlmkit inspect motion <page> --selector …` | Is a motion visibly broken, judged from frames: jumps, snap-backs, easing, direction, origin, timing, covered or clipped targets, against `--expect-*` from a brief. `--track` follows a target by its pixels (canvas), `--baseline` holds it to an approved run, `--jev` adds a model's reading **[opt key]** |
 | `vlmkit check flash <page or recording>` | WCAG 2.3.1 Three Flashes at every 60fps frame, with motion told apart from flashing |
-| `vlmkit snapshot strip` · `snapshot storyboard` · `snapshot flipbook` | One still sheet of frames; the states and events a frame sequence shows (`--lossy` for recordings); an HTML flipbook of screenshots to step through |
+| `vlmkit snapshot strip` · `snapshot storyboard` · `snapshot flipbook` | One still sheet of frames; the states and events a frame sequence shows (`--lossy` for recordings); an HTML flipbook of PNGs or saved snapshot differences |
 | `vlmkit scan video <recording>` | A recording decoded through your own ffmpeg, or `--overview` for bounded scene previews with optional local Whisper transcription |
 
 ## Is the design coherent?

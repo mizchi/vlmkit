@@ -234,6 +234,14 @@ describe("parseSnapshotCliArgs", () => {
     assert.equal(options.outputDir, "artifacts/snapshots");
   });
 
+  it("keeps options for captures, saved reports and PNG sequences separate", () => {
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "a.png", "--threshold", "0.5"]), /--threshold/);
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "a.png", "--flipbook-out", "dir"]), /--flipbook-out/);
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "a.png", "b.png", "--label", "only one"]), /--label/);
+    assert.throws(() => parseSnapshotCliArgs(["flipbook", "--out", "demo.html"]), /No frame PNGs/);
+    assert.throws(() => parseSnapshotCliArgs(["page.html", "--no-loop"]), /--no-loop/);
+  });
+
   it("parses snapshot stability-history report paths", () => {
     const options = parseSnapshotCliArgs([
       "stability-history",

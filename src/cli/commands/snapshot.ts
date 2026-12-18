@@ -65,10 +65,17 @@ export interface ParsedSnapshotCliOptions {
   stabilityHistory?: {
     outPath?: string;
   };
-  flipbook?: {
-    delayMs: number;
-    outDir?: string;
-  };
+  flipbook?:
+    | { kind: "report"; delayMs: number; outDir?: string }
+    | {
+        kind: "frames";
+        paths: string[];
+        out: string;
+        title: string;
+        delayMs: number;
+        loop: boolean;
+        autoplay: boolean;
+      };
 }
 
 function sanitizeLabelPart(value: string): string {
@@ -182,7 +189,7 @@ export function parseSnapshotConfig(raw: string): SnapshotConfig {
 const SNAPSHOT_SUBCOMMANDS = ["approve", "fix-prompt", "stability", "stability-history", "flipbook"];
 
 export function parseSnapshotCliArgs(
-  cliArgs: string[],
+  cliArgs: readonly string[],
   config: SnapshotConfig = {},
   cwd = process.cwd(),
 ): ParsedSnapshotCliOptions {
@@ -197,23 +204,30 @@ export function parseSnapshotCliArgs(
   let fixFormat: "markdown" | "json" = "markdown";
   let fixLimit: number | undefined;
   let fixMinDiffRatio = 0;
-  let fixOutPath: string | undefined;
+  let outPath: string | undefined;
   let stabilityIterations = 3;
   let stabilityFailAboveRate: number | undefined;
   let stabilityFpThreshold = 0;
   let stabilityFlipbook = false;
   let flipbookDelayMs = 700;
   let flipbookOutDir: string | undefined;
+  let frameOutput: string | undefined;
+  const flags = new Set<string>();
+  let frameTitle: string | undefined;
+  let autoplay = true;
+  let loop = true;
   let backend: string | undefined;
 
   for (let i = 0; i < cliArgs.length; i++) {
     const arg = cliArgs[i]!;
+    if (arg.startsWith("--")) flags.add(arg);
     switch (arg) {
       case "--output":
       case "--output-dir": {
         const value = cliArgs[++i];
         if (!value) throw new Error(`Missing value for ${arg}`);
         outputDir = value;
+        frameOutput = value;
         break;
       }
       case "--label": {
@@ -276,7 +290,8 @@ export function parseSnapshotCliArgs(
       case "--out": {
         const value = cliArgs[++i];
         if (!value) throw new Error("Missing value for --out");
-        fixOutPath = value;
+        outPath = value;
+        frameOutput = value;
         break;
       }
       case "--iterations": {
@@ -313,6 +328,18 @@ export function parseSnapshotCliArgs(
       case "--flipbook":
         stabilityFlipbook = true;
         break;
+      case "--title":
+      case "--no-loop":
+      case "--no-autoplay": {
+        if (positional[0] !== "flipbook") throw new Error(`Unknown option: ${arg}`);
+        if (arg === "--no-loop") loop = false;
+        else if (arg === "--no-autoplay") autoplay = false;
+        else {
+          frameTitle = cliArgs[++i];
+          if (!frameTitle) throw new Error("Missing value for --title");
+        }
+        break;
+      }
       case "--delay": {
         const value = cliArgs[++i];
         const n = value == null ? NaN : Number(value);
@@ -338,119 +365,95 @@ export function parseSnapshotCliArgs(
     }
   }
 
-  if (positional[0] === "approve") {
-    if (positional.length > 1) {
-      throw new Error("`vlmkit snapshot approve` does not accept positional URLs");
-    }
-    return {
-      mode: "approve",
-      urls: [],
-      labels: explicitLabels,
-      outputDir,
-      threshold,
-      failOnDiff,
-      failOnNewBaseline,
-      maxDiffRatio,
-      maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
-      backend,
-    };
-  }
+  const common = {
+    outputDir,
+    threshold,
+    failOnDiff,
+    failOnNewBaseline,
+    maxDiffRatio,
+    maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
+    backend,
+  };
+  const [operation, ...inputs] = positional;
+  const captureTargets = (sources: string[]) => {
+    const urls = sources.length ? sources : resolveSnapshotConfigUrls(config);
+    const labels = explicitLabels.length
+      ? resolveSnapshotLabels(urls, explicitLabels)
+      : urls.map((url, i) => (sources.length ? undefined : config.routes?.[i]?.label) ?? urlToSnapshotLabel(url));
+    return { urls: urls.map((source) => toSnapshotUrl(source, cwd)), labels };
+  };
 
-  if (positional[0] === "stability") {
-    const stabilityUrls = positional.slice(1);
-    const configuredStabilityUrls = stabilityUrls.length > 0 ? stabilityUrls : resolveSnapshotConfigUrls(config);
-    const stabilityLabels =
-      explicitLabels.length > 0
-        ? resolveSnapshotLabels(configuredStabilityUrls, explicitLabels)
-        : configuredStabilityUrls.map(
-            (url, index) =>
-              (stabilityUrls.length === 0 ? (config.routes ?? [])[index]?.label : undefined) ?? urlToSnapshotLabel(url),
-          );
-
+  if (operation === "stability") {
     return {
+      ...common,
+      ...captureTargets(inputs),
       mode: "stability",
-      urls: configuredStabilityUrls.map((source) => toSnapshotUrl(source, cwd)),
-      labels: stabilityLabels,
-      outputDir,
-      threshold,
-      failOnDiff,
-      failOnNewBaseline,
-      maxDiffRatio,
-      maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
       stability: {
         iterations: stabilityIterations,
         failAboveRate: stabilityFailAboveRate,
         fpThreshold: stabilityFpThreshold,
         flipbook: stabilityFlipbook,
       },
-      backend,
     };
   }
 
-  if (positional[0] === "stability-history") {
-    const reportPaths = positional.slice(1);
-    if (reportPaths.length === 0) {
+  if (operation === "stability-history") {
+    if (!inputs.length) {
       throw new Error("`vlmkit snapshot stability-history` requires one or more stability-report.json paths");
     }
     return {
-      mode: "stability-history",
-      urls: reportPaths,
+      ...common,
+      mode: operation,
+      urls: inputs,
       labels: explicitLabels,
-      outputDir,
-      threshold,
-      failOnDiff,
-      failOnNewBaseline,
-      maxDiffRatio,
-      maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
-      stabilityHistory: {
-        outPath: fixOutPath,
-      },
-      backend,
+      stabilityHistory: { outPath },
     };
   }
 
-  if (positional[0] === "flipbook") {
-    if (positional.length > 1) {
-      throw new Error("`vlmkit snapshot flipbook` does not accept positional URLs");
+  if (operation === "flipbook") {
+    const shared = ["--output", "--label", "--delay", "--help"];
+    const allowed = inputs.length
+      ? [...shared, "--out", "--title", "--no-loop", "--no-autoplay"]
+      : [...shared, "--output-dir", "--config", "--flipbook-out"];
+
+    if (inputs.length && explicitLabels.length && explicitLabels.length !== inputs.length) {
+      throw new UsageError(
+        `--label was provided ${explicitLabels.length} time(s) but ${inputs.length} frame(s) were given`,
+      );
+    }
+    if (!inputs.length && (outPath || frameTitle || !loop || !autoplay)) {
+      throw new UsageError("No frame PNGs provided. Pass at least one PNG path.");
+    }
+    for (const flag of flags) {
+      if (!allowed.includes(flag)) throw new UsageError(`Unknown option for snapshot flipbook: ${flag}`);
     }
     return {
-      mode: "flipbook",
+      ...common,
+      mode: operation,
       urls: [],
       labels: explicitLabels,
-      outputDir,
-      threshold,
-      failOnDiff,
-      failOnNewBaseline,
-      maxDiffRatio,
-      maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
-      flipbook: {
-        delayMs: flipbookDelayMs,
-        outDir: flipbookOutDir,
-      },
-      backend,
+      flipbook: inputs.length
+        ? {
+            kind: "frames",
+            paths: inputs,
+            out: frameOutput ?? "flipbook.html",
+            title: frameTitle ?? "VRT Flipbook",
+            delayMs: flipbookDelayMs,
+            loop,
+            autoplay,
+          }
+        : { kind: "report", delayMs: flipbookDelayMs, outDir: flipbookOutDir },
     };
   }
 
-  if (positional[0] === "fix-prompt") {
-    if (positional.length > 1) {
-      throw new Error("`vlmkit snapshot fix-prompt` does not accept positional URLs");
-    }
+  if (operation === "approve" || operation === "fix-prompt") {
+    if (inputs.length) throw new Error(`\`vlmkit snapshot ${operation}\` does not accept positional URLs`);
+    const report = { ...common, urls: [], labels: explicitLabels };
+    if (operation === "approve") return { ...report, mode: operation };
     return {
-      mode: "fix-prompt",
-      urls: [],
-      labels: explicitLabels,
-      outputDir,
-      threshold,
-      failOnDiff,
-      failOnNewBaseline,
-      maxDiffRatio,
-      maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
-      fixPrompt: {
-        format: fixFormat,
-        limit: fixLimit,
-        minDiffRatio: fixMinDiffRatio,
-        outPath: fixOutPath,
-      },
+      ...report,
+      mode: operation,
+      fixPrompt: { format: fixFormat, limit: fixLimit, minDiffRatio: fixMinDiffRatio, outPath },
     };
   }
 
@@ -468,27 +471,7 @@ export function parseSnapshotCliArgs(
     );
   }
 
-  const configuredUrls = positional.length > 0 ? positional : resolveSnapshotConfigUrls(config);
-
-  const configuredLabels = positional.length > 0 ? [] : (config.routes ?? []).map((route) => route.label);
-
-  const labels =
-    explicitLabels.length > 0
-      ? resolveSnapshotLabels(configuredUrls, explicitLabels)
-      : configuredUrls.map((url, index) => configuredLabels[index] ?? urlToSnapshotLabel(url));
-
-  return {
-    mode: "capture",
-    urls: configuredUrls.map((source) => toSnapshotUrl(source, cwd)),
-    labels,
-    outputDir,
-    threshold,
-    failOnDiff,
-    failOnNewBaseline,
-    maxDiffRatio,
-    maskSelectors: maskSelectors.length > 0 ? maskSelectors : (config.mask ?? []),
-    backend,
-  };
+  return { ...common, ...captureTargets(positional), mode: "capture" };
 }
 
 export function determineSnapshotExitCode(

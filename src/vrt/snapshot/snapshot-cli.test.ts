@@ -61,6 +61,25 @@ describe("runSnapshotCli — the CLI surface, callable", () => {
     assert.equal(process.exitCode, before, "running the CLI must not set the caller's exit code");
   });
 
+  it("resolves flipbook paths from cwd and needs project settings only for reports", async () => {
+    const cwd = mkdtempSync(join(dir, "flipbook-"));
+    const config = join(cwd, "vlmkit.config.json");
+    writeFileSync(config, "invalid JSON");
+    writeFileSync(
+      join(cwd, "one.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQYV2NgAAIAAAUAAarVyFEAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    );
+    assert.equal(await runSnapshotCli(["flipbook", "one.png", "--out", "demo.html"], { cwd }), 0);
+    assert.ok(existsSync(join(cwd, "demo.html")));
+    await assert.rejects(runSnapshotCli(["flipbook", "absent.png"], { cwd }), /Frame not found: absent.png/);
+
+    writeFileSync(config, JSON.stringify({ outputDir: "saved" }));
+    await assert.rejects(runSnapshotCli(["flipbook"], { cwd }), /saved[/\\]snapshot-report.json/);
+  });
+
   it("captures a first run as a baseline and reports it as new", async () => {
     const output = join(dir, "shots-baseline");
     const code = await runSnapshotCli([pathToFileURL(stable).href, "--output", output, "--label", "stable"], {

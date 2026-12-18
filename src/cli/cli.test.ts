@@ -1,7 +1,8 @@
 import { describe, it } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
@@ -207,14 +208,69 @@ describe("vlmkit CLI tree (cac-based)", () => {
     assert.match(r.stdout, /a11y contrast/);
   });
 
-  it("`vlmkit snapshot flipbook` routes to flipbook-cli (not snapshot.ts)", () => {
+  it("snapshot flipbook explains both frame and report inputs", () => {
     const r = runVrt(["snapshot", "flipbook", "--help"]);
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /<frame1.png>/);
+    assert.match(r.stdout, /snapshot-report.json/);
     assert.doesNotMatch(r.stderr, /\[vlmkit deprecated\]/);
   });
 
+  it("snapshot flipbook reads a report when no frames are given and keeps explicit PNGs independent", () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "vlmkit-flipbook-"));
+    try {
+      const baseline = resolve(dir, "page-desktop-baseline.png");
+      const current = resolve(dir, "page-desktop-current.png");
+      for (const path of [baseline, current, resolve(dir, "page-desktop_heatmap.png")]) {
+        writeFileSync(
+          path,
+          Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQYV2NgAAIAAAUAAarVyFEAAAAASUVORK5CYII=",
+            "base64",
+          ),
+        );
+      }
+      const entry = { label: "page", viewport: "desktop", screenshotPath: current, diffRatio: 0.125 };
+      writeFileSync(
+        resolve(dir, "snapshot-report.json"),
+        JSON.stringify({
+          results: [entry, { ...entry, label: "other" }, { ...entry, viewport: "tablet", diffRatio: 0 }],
+        }),
+      );
+      const report = runVrt(["snapshot", "flipbook", "--output", dir, "--label", "page"]);
+      assert.equal(report.status, 0, report.stderr);
+      const html = readFileSync(resolve(dir, "flipbooks/page-desktop.html"), "utf8");
+      assert.equal(html.match(/data:image\/png;base64,/g)?.length, 3);
+      assert.match(html, /12.50% diff/);
+      assert.ok(!existsSync(resolve(dir, "flipbooks/other-desktop.html")));
+      assert.ok(!existsSync(resolve(dir, "flipbooks/page-tablet.html")));
+
+      const out = resolve(dir, "sequence.html");
+      const frames = runVrt([
+        "snapshot",
+        "flipbook",
+        baseline,
+        current,
+        "--output",
+        out,
+        "--title",
+        "My changes",
+        "--delay",
+        "400",
+        "--no-loop",
+        "--no-autoplay",
+      ]);
+      assert.equal(frames.status, 0, frames.stderr);
+      const sequence = readFileSync(out, "utf8");
+      assert.match(sequence, /<title>My changes<\/title>/);
+      assert.match(sequence, /delayMs: 400, autoplay: false, loop: false/);
+      assert.equal(sequence.match(/data:image\/png;base64,/g)?.length, 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("`vlmkit snapshot strip` routes to strip-cli", () => {
-    // The still-image sibling of `flipbook`; both are special-cased under
-    // `snapshot` because snapshot.ts has no such mode.
     const r = runVrt(["snapshot", "strip", "--help"]);
     assert.equal(r.status, 0);
     assert.match(r.stdout, /vlmkit snapshot strip <frame1\.png>/);
