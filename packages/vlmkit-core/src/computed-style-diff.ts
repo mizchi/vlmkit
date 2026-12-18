@@ -11,8 +11,7 @@
  * `gap`, 8 changed `padding`" at a glance.
  */
 
-export type { ComputedStyleSnapshot } from "./computed-style-capture.ts";
-import type { ComputedStyleSnapshot } from "./computed-style-capture.ts";
+export type ComputedStyleSnapshot = Record<string, Record<string, string>>;
 
 export interface CsdEntry {
   selector: string;
@@ -114,7 +113,7 @@ export function aggregateCsdByViewport(
   const breakpointGatedPairs: string[] = [];
   for (const entry of bySelectorProperty) {
     const token = `${entry.selector}|${entry.property}`;
-    if (totalViewports > 0 && entry.viewports.length === totalViewports) {
+    if (entry.viewports.length === totalViewports) {
       universalPairs.push(token);
     } else {
       breakpointGatedPairs.push(token);
@@ -130,22 +129,26 @@ export function aggregateCsdByViewport(
   };
 }
 
-const EMPTY: CsdResult = {
-  entries: [],
-  totalDiffs: 0,
-  byProperty: [],
-  bySelector: [],
-  selectorsOnlyInBaseline: [],
-  selectorsOnlyInVariant: [],
-};
-
 /**
  * Diff two computed-style snapshots. Both inputs are
  * `Record<selector, Record<property, value>>`; produced by
- * `captureComputedStyleSnapshotInDom`.
+ * `captureComputedStyleSnapshotInDom`. A missing snapshot means there is
+ * no comparison, unlike an empty snapshot whose selectors can be diffed.
  */
-export function diffComputedStyles(baseline: ComputedStyleSnapshot, variant: ComputedStyleSnapshot): CsdResult {
-  if (!baseline || !variant) return EMPTY;
+export function diffComputedStyles(
+  baseline: ComputedStyleSnapshot | null,
+  variant: ComputedStyleSnapshot | null,
+): CsdResult {
+  if (!baseline || !variant) {
+    return {
+      entries: [],
+      totalDiffs: 0,
+      byProperty: [],
+      bySelector: [],
+      selectorsOnlyInBaseline: [],
+      selectorsOnlyInVariant: [],
+    };
+  }
 
   const entries: CsdEntry[] = [];
   const byProperty = new Map<string, number>();

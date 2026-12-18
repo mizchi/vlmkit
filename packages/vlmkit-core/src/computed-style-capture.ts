@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
-export type ComputedStyleSnapshot = Record<string, Record<string, string>>;
+import type { ComputedStyleSnapshot } from "./computed-style-diff.ts";
+
+export type { ComputedStyleSnapshot };
 export type InteractionType = "hover" | "focus" | "active";
 
 /** Pseudo-class state names that CDP `CSS.forcePseudoState` accepts. */
