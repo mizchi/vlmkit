@@ -26,14 +26,12 @@
  *   vlmkit check drift pages --selector .footer --urls URL1 URL2 ...
  *   vlmkit check drift pages --selector .footer --files A.html B.html ...
  */
-import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
-import { basename, join, resolve, extname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import { type Page } from "playwright";
 import { compareScreenshots } from "@mizchi/vlmkit-core/heatmap.ts";
 import { extractPaletteFromFile } from "../style/palette-extract.ts";
-import { diffPalettes, type PaletteDiff } from "../style/palette-diff.ts";
-import { extractComponentsFromFile, matchComponents, type MatchedBbox } from "../component/component-bbox.ts";
+import { diffPalettes } from "../style/palette-diff.ts";
 import { findHeatmapRegionsFromFile, type HeatmapRegion } from "@mizchi/vlmkit-core/heatmap-regions.ts";
 import type { VrtSnapshot } from "@mizchi/vlmkit-core/types.ts";
 import { DIM, RESET, GREEN, RED, YELLOW, BOLD, CYAN } from "@mizchi/vlmkit-core/terminal-colors.ts";
@@ -204,13 +202,6 @@ export async function runMultiPageConsistency(
     ]);
     const paletteDiff = diffPalettes(refPalette, candPalette);
 
-    const [refBboxes, candBboxes] = await Promise.all([
-      extractComponentsFromFile(reference.screenshotPath).catch(() => []),
-      extractComponentsFromFile(cand.screenshotPath).catch(() => []),
-    ]);
-    const bboxMatches = matchComponents(refBboxes, candBboxes);
-    const topBbox = bboxMatches[0];
-
     let heatmapRegions: HeatmapRegion[] = [];
     const heatmapPath = join(outputDir, `consistency-${i}_heatmap.png`);
     try {
@@ -219,12 +210,7 @@ export async function runMultiPageConsistency(
       // No heatmap (zero-diff or skipped).
     }
 
-    // Use the *page-level* bbox delta (size of the selector match in
-    // the live DOM), not the matchComponents bbox delta on the cropped
-    // images — the latter is always near-zero because both crops were
-    // taken at the element's own boundingBox, so the cropped images
-    // are roughly the same dimensions even when the underlying element
-    // sizes differ wildly.
+    // Measure size changes in the live DOM. Cropping discards the page geometry.
     deltas.push({
       candidate: cand.label,
       diffPixels,
