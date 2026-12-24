@@ -71,6 +71,22 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Two of five sharded runs hit the 20-minute limit because Ubuntu's mirror served the ~86 MB of
+      # Chromium and ffmpeg packages at under 100 kB/s. Keep the downloaded .deb files between runs.
+      # apt still reads the current index and downloads any package whose version is not in the cache;
+      # the week in the key stops an old set from being kept forever.
+      - name: Keep apt downloads in a cacheable directory
+        id: apt
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          echo "Dir::Cache::archives \"$HOME/apt-archives\";" | sudo tee /etc/apt/apt.conf.d/99-archives
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-ubuntu-24.04-${{ hashFiles('pnpm-lock.yaml') }}-${{ steps.apt.outputs.week }}
+          restore-keys: apt-ubuntu-24.04-
+
       # Measured, not assumed: with `packages/*/dist` removed the suite fails
       # ~130 tests across 12 files — every one that shells out to the CLI or
       # imports through a package's `exports` map, which resolves to `dist`.
