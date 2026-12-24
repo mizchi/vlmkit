@@ -45,13 +45,21 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  test-shard:
     # The whole suite on Ubuntu 24.04 (ffmpeg 6.1); `video-ffmpeg-latest` below runs the video
     # tests again on ubuntu-latest's newer ffmpeg, so both stay supported.
     runs-on: ubuntu-24.04
     # The suite is ~6 minutes locally and ~8 in the `bench` job it came from;
     # 20 leaves room for a cold pnpm store without masking a hang.
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - 1
+          - 2
+          - 3
+          - 4
     steps:
       - uses: actions/checkout@v4
 
@@ -87,15 +95,61 @@ jobs:
       # check reset's three-engine test runs in its own job (reset-matrix below): firefox and webkit's
       # --with-deps add system fonts, and system-ui text (the motion-authoring label's width) then read
       # differently from run to run in this job.
-      - run: pnpm test
+      - run: |
+          out="$RUNNER_TEMP/monet-shard"
+          mkdir -p "$out"
+          pnpm exec vp test list --filesOnly --json="$out/files.json"
+          jq -r '.[].file' "$out/files.json" | sed "s|^$GITHUB_WORKSPACE/||" | LC_ALL=C sort > "$out/expected.txt"
+          test -s "$out/expected.txt"
+          pnpm test --shard=${{ matrix.shard }}/4 --reporter=default --reporter=github-actions --reporter=json --outputFile.json="$out/results.json"
+          jq -r '.testResults[].name' "$out/results.json" | sed "s|^$GITHUB_WORKSPACE/||" | LC_ALL=C sort > "$out/ran.txt"
+          jq -c '{total: .numTotalTests, passed: .numPassedTests, skipped: (.numPendingTests + .numTodoTests), failed: .numFailedTests}' "$out/results.json" > "$out/counts.json"
         env:
           VLMKIT_TEST_EXCLUDE: "**/inspect/reset-matrix.test.ts"
+        shell: bash
 
       # vitest strips types rather than checking them, so the suite passing
       # says nothing about whether the repo compiles. Nothing in CI ran this
       # before; a latent type error in a test file shipped once for exactly
       # that reason.
       - run: pnpm typecheck
+      - name: Keep shard result
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: monet-test-${{ matrix.shard }}
+          path: ${{ runner.temp }}/monet-shard
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  test:
+    needs:
+      - test-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: ${{ needs.test-shard.result == 'success' }}
+        with:
+          pattern: monet-test-*
+          path: ${{ runner.temp }}
+      - name: Require every shard and every test file
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          SHARD_RESULT: ${{ needs.test-shard.result }}
+          SHARDS: 4
+          PREFIX: monet-test-
+        run: |
+          if [ "$SHARD_RESULT" != success ]; then echo "::error::shard result: $SHARD_RESULT"; exit 1; fi
+          for i in $(seq 1 "$SHARDS"); do
+            test -s "$PREFIX$i/expected.txt" || { echo "::error::shard $i has no result"; exit 1; }
+            cmp "${PREFIX}1/expected.txt" "$PREFIX$i/expected.txt"
+          done
+          cat "$PREFIX"*/ran.txt | LC_ALL=C sort > ran.txt
+          if ! diff "${PREFIX}1/expected.txt" ran.txt; then echo "::error::test files are missing or duplicated"; exit 1; fi
+          echo "test files: $(wc -l < ran.txt)"
+          jq -s -c '{total: map(.total) | add, passed: map(.passed) | add, skipped: map(.skipped) | add, failed: map(.failed) | add}' "$PREFIX"*/counts.json
 
   # check reset renders every UA × reset branch in real Chromium, Firefox and WebKit.
   reset-matrix:
