@@ -288,15 +288,16 @@ async function suiteRoots() {
   return roots;
 }
 
-/** Workflow files with a step running the BARE `pnpm test`, i.e. the whole suite. */
+/** Workflow files with a step running the BARE `pnpm test`, i.e. the whole suite, in one job or in shards. */
 async function fullSuiteWorkflows() {
   const hits = [];
   for (const entry of await readdir(workflowDir)) {
     if (!entry.endsWith(".yml") && !entry.endsWith(".yaml")) continue;
     const yaml = await readFile(join(workflowDir, entry), "utf8");
     // `pnpm test:examples` and `pnpm exec vp test run <paths>` run a subset and
-    // are not this invariant's business, so the match has to end at `test`.
-    if (/^\s*-?\s*(?:run:\s*)?pnpm test\s*$/m.test(yaml)) hits.push({ file: entry, yaml });
+    // are not this invariant's business, so the match has to end at `test` — or go straight on to
+    // `--shard=`, whose shards add up to the whole suite.
+    if (/^\s*-?\s*(?:run:\s*)?pnpm test(?:\s+--shard=.*)?\s*$/m.test(yaml)) hits.push({ file: entry, yaml });
   }
   return hits;
 }
